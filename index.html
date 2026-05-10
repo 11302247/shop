@@ -1,0 +1,3831 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>湳雅夜市 - 商家管理後台</title>
+    <style>
+        body { margin:0; font-family: "Microsoft JhengHei", Arial; background:#020617; color:#f8fafc; }
+        header { background:#1e1b4b; padding:20px; text-align:center; color:#facc15; font-size: 1.8rem; font-weight: bold; border-bottom: 4px solid #4338ca; }
+        body::before{
+             content:"";
+             position:fixed;
+             inset:0;
+             background:rgba(2,6,23,0.6);
+             z-index:-1;
+        }
+        .container { max-width: 1000px; margin: 20px auto; padding: 0 15px; }
+        
+        /* 登入/選擇店家區 */
+        .login-card { background:#1e293b; padding:30px; border-radius:15px; text-align:center; border: 2px solid #4338ca; max-width: 500px; margin: 50px auto; }
+        select.store-selector { padding: 12px; font-size: 1.1rem; border-radius: 8px; width: 100%; margin-bottom: 20px; background: #0f172a; color: white; border: 1px solid #4338ca; }
+        
+        /* 管理面板區 */
+        .admin-panel { display: none; }
+        .nav { display: flex; gap: 10px; margin-bottom: 20px; justify-content: center; }
+        .nav button { background:#334155; color:white; border:none; padding:10px 20px; cursor:pointer; border-radius:8px; font-weight:bold; }
+        .nav button.active { background:#4338ca; border: 2px solid #facc15; }
+        
+        .card { background:#1e293b; padding:20px; margin-bottom:20px; border-radius:15px; border: 1px solid #334155; }
+        h3 { margin-top: 0; color: #facc15; border-bottom: 1px solid #334155; padding-bottom: 10px; }
+        .status-bar { background: #10b981; color: white; padding: 10px; border-radius: 8px; margin-bottom: 20px; text-align: center; font-weight: bold; }
+
+        /* 內容樣式 */
+        .order-item { background:#0f172a; padding:15px; border-radius:10px; margin-bottom:15px; border-left: 5px solid #10b981; }
+        .order-note { background:#312e81; padding:5px 10px; border-radius:5px; margin-top:10px; display: inline-block; font-size: 0.9rem; }
+        .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; border-bottom: 1px solid #475569; }
+        input { padding: 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; margin-bottom: 10px; width: calc(100% - 22px); }
+        .btn-logout { background: #ef4444; color: white; padding: 5px 10px; border-radius: 5px; float: right; cursor: pointer; border: none; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<header>🛠️ 湳雅夜市 - 商家管理後台</header>
+
+<div class="container">
+    <div id="loginSection" class="login-card">
+        <h2>請選擇您的攤位</h2>
+        <select id="storeSelect" class="store-selector">
+            </select>
+        <button onclick="loginAsStore()" style="width:100%; background:#4338ca; color:white; padding:15px; border-radius:8px; border:none; font-size:1.1rem; cursor:pointer; font-weight:bold;">進入管理後台</button>
+    </div>
+
+    <div id="adminPanel" class="admin-panel">
+	<div class="status-bar" style="position:relative;">
+            目前管理：<span id="currentStoreName"></span>
+            <button class="btn-logout" onclick="logout()">登出/換店</button>
+        </div>
+
+        <div class="nav">
+            <button id="btn-orders" class="active" onclick="switchTab('orders')">🔔 訂單管理</button>
+            <button id="btn-menu" onclick="switchTab('menu')">🍴 菜單編輯</button>
+            <button id="btn-stats" onclick="switchTab('stats')">📊 數據分析</button>
+        </div>
+
+        <div id="tab-orders">
+            <div class="card">
+                <h3>待處理訂單</h3>
+                <div id="orderList"></div>
+            </div>
+        </div>
+
+        <div id="tab-menu" style="display:none;">
+            <div class="card">
+                <h3>編輯菜單品項</h3>
+                <div id="menuEditList"></div>
+                <hr style="border:0.5px solid #334155; margin:20px 0;">
+                <h4>新增品項</h4>
+	<div class="card" style="border-left: 5px solid #facc15;">
+	    <h3>📝 店家基本備註</h3>
+	    <p style="font-size: 0.8rem; color: #94a3b8;">此備註會顯示在客戶端的地圖詳細資訊中（例如：食材來源說明）。</p>
+	    <input type="text" id="editSourceNote" placeholder="例如：豬肉來源：台灣">
+	    <button onclick="updateSourceNote()" style="width:100%; background:#4338ca; color:white; border:none; padding:10px; border-radius:8px; cursor:pointer;">儲存備註</button>
+	</div>
+	<hr style="border:0.5px solid #334155; margin:20px 0;">
+                <input type="text" id="newFoodName" placeholder="餐點名稱">
+                <input type="number" id="newFoodPrice" placeholder="價格">
+                <button onclick="addNewItem()" style="width:100%; background:#10b981; color:white; border:none; padding:12px; border-radius:8px; font-weight:bold; cursor:pointer;">加入菜單</button>
+            </div>
+        </div>
+
+<div class="card" style="border-left: 5px solid #facc15;">
+            <h3>⏳ 營業狀態設定</h3>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                目前預計等待：
+                <select id="waitTimeSelect" onchange="updateWaitTime()" style="width: auto; margin: 0;">
+                    <option value="5">很快 (5分鐘)</option>
+                    <option value="15">普通 (15分鐘)</option>
+                    <option value="30">稍久 (30分鐘)</option>
+                    <option value="60">大排長龍 (60分鐘)</option>
+                    <option value="off">暫停接單</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="tab-stats" style="display:none;">
+            <div class="card">
+                <h3>營收與評價統計</h3>
+                <div id="statsContent"></div>
+                <hr>
+                <h4>最近顧客評語</h4>
+                <div id="commentList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<script>
+let currentStore = "";
+
+// 1. 核心資料載入 (已移除多餘的 ]; 符號)
+function getStalls() {
+    const defaultData = [
+    {id: 1,name: "煎餅果子",cover: "https://i.meee.com.tw/lK8CSI7.jpg", type: "小吃", lat: 25.005710, lng: 121.455545, menu: [{name:"飛魚卵香腸",price:100},{name:"雞肉",price:95},{name:"醬牛肉",price:130},{name:"素排",price:90},{name:"泡麵",price:100},{name:"原味",price:70}] },
+    {id: 2, name: "厚切牛 炙燒骰子",cover: "https://i.meee.com.tw/X0QpGc8.jpg", type: "烤肉", lat: 25.005713, lng: 121.455595, menu: [{name:"辣味-小份",price:200},{name:"辣味-中份",price:300},{name:"辣味-大份",price:400},{name:"義大利香料-小份",price:200},{name:"義大利香料-中份",price:300},{name:"義大利香料-大份",price:400},{name:"日式醬燒醬-小份",price:200},{name:"日式醬燒醬-中份",price:300},{name:"日式醬燒醬-大份",price:400},{name:"新疆孜然-小份",price:200},{name:"新疆孜然-中份",price:300},{name:"新疆孜然-大份",price:400},{name:"研磨黑胡椒-小份",price:200},{name:"研磨黑胡椒-中份",price:300},{name:"研磨黑胡椒-大份",price:400},{name:"玫瑰礦鹽-小份",price:200},{name:"玫瑰礦鹽-中份",price:300},{name:"玫瑰礦鹽-大份",price:400}] },
+    {id: 3, name: "起司馬鈴薯",cover: "https://i.meee.com.tw/HAxyIsL.jpg", type: "小吃", lat: 25.007815, lng: 121.453549, menu: [{name:"波比綜合起司-大",price:105},{name:"波比綜合起司-小",price:80},{name:"德式香腸起司-大",price:105},{name:"德式香腸起司-小",price:80},{name:"夏威夷起司-大",price:105},{name:"夏威夷起司-小",price:80},{name:"日式培根起司-大",price:105},{name:"日式培根起司-小",price:80},{name:"日式火腿起司-大",price:105},{name:"日式火腿起司-小",price:80},{name:"玉米培根起司-大",price:105},{name:"玉米培根起司-小",price:80},{name:"玉米火腿起司-大",price:105},{name:"玉米火腿起司-小",price:80},{name:"鮪魚蛋培根起司-大",price:105},{name:"鮪魚蛋培根起司-小",price:80},{name:"鮪魚蛋火腿起司-大",price:105},{name:"鮪魚蛋火腿起司-小",price:80},{name:"鮪魚蛋玉米肉鬆起司-大",price:100},{name:"鮪魚蛋玉米肉鬆起司-小",price:75},{name:"鮪魚蛋起司-大",price:95},{name:"鮪魚蛋起司-小",price:70},{name:"鮪魚蛋玉米起司-大",price:95},{name:"鮪魚蛋玉米起司-小",price:70},{name:"素食起司-大",price:95},{name:"素食起司-小",price:70}] },
+    {id: 4, name: "烤玉米", type: "小吃", lat: 25.005659, lng: 121.455456, menu: [{name:"一支",price:90}] },
+    {id: 4.5, name: "地瓜球",    cover: "https://i.meee.com.tw/rDaO6rh.jpg",  type: "小吃", lat: 25.006027, lng:121.454587, menu: [{name:"原味-大包",price:55},{name:"原味-小包",price:35},{name:"梅粉-大包",price:55},{name:"梅粉-小包",price:35},{name:"胡椒粉-大包",price:55},{name:"胡椒粉-小包",price:35},{name:"起司粉-大包",price:55},{name:"起司粉-小包",price:35},{name:"花生粉-大包",price:55},{name:"花生粉-小包",price:35},{name:"海苔粉-大包",price:55},{name:"海苔粉-小包",price:35},{name:"巧克力粉-大包",price:55},{name:"巧克力粉-小包",price:35}] },
+    {id: 5,name: "綠豆沙",    cover: "https://i.meee.com.tw/Mo11Omq.jpg", type: "飲料", lat: 25.0064, lng: 121.4541, menu: [{name:"綠豆冰沙",price:50},{name:"鮮奶綠豆沙",price:60},{name:"泰奶綠豆沙",price:60},{name:"燕麥奶綠豆沙",price:65},{name:"仲夏芒果冰沙",price:60},{name:"鮮奶茶",price:50},{name:"阿薩姆紅茶",price:30},{name:"泰式奶茶",price:50}] },
+{ 
+    id: 6,
+    name: "正豐", 
+    cover: "https://i.meee.com.tw/rypSJQZ.jpg", 
+    type: "小吃", 
+    lat: 25.008134, lng: 121.453324, 
+    menu: [
+        {name: "招牌脆皮臭豆腐", price: 70},
+        {name: "麻辣綜合鍋(大腸+鴨血+臭豆腐)", price: 130},
+        {name: "麻辣大腸鴨血", price: 110},
+        {name: "麻辣鴨血臭豆腐", price: 110},
+        {name: "麻辣大陽臭豆腐", price: 110},
+        {name: "麻辣金針菇鴨血臭豆腐", price: 130},
+        {name: "麻辣金菇大腸臭豆腐", price: 131},
+        {name: "麻辣鴨血", price: 80},
+        {name: "麻辣臭豆腐", price: 80},
+        {name: "加點：王子麵", price: 20},
+        {name: "加點：冬粉", price: 20},
+        {name: "柳丁汁(大瓶)", price: 130},
+        {name: "柳丁汁(小杯)", price: 60},
+        {name: "備註：辣度(不辣/小/中/大)", price: 0}
+    ]
+},
+{
+    id: 7,
+    name: "蚵仔的專家", 
+    cover: "https://i.meee.com.tw/YYDNueC.jpg", 
+    type: "小吃", 
+    lat: 25.008043, lng: 121.453318, 
+    menu: [
+        {name: "蚵仔煎", price: 75},
+        {name: "蚵仔酥", price: 100},
+        {name: "芋頭西米露", price: 70},
+        {name: "燙青菜", price: 50},
+        {name: "肉燥飯", price: 40},
+        {name: "瓜仔肉飯", price: 40},
+        {name: "乾拌蚵仔", price: 210},
+        {name: "清湯麵", price: 50},
+        {name: "清乾麵", price: 50},
+        {name: "蚵仔乾麵", price: 110},
+        {name: "蚵仔麵線", price: 110},
+        {name: "蚵仔冬粉", price: 110},
+        {name: "蚵仔米粉", price: 110},
+        {name: "蚵仔麵", price: 110},
+        {name: "蚵仔湯", price: 100}
+    ]
+},
+{ 
+    id: 8,
+    name: "極上 冰糖葫蘆", 
+    cover: "https://i.meee.com.tw/NDhoxBN.jpg", 
+    type: "小吃", 
+    lat: 25.007983, lng: 121.453385, 
+    menu: [
+        {name: "蘋果糖(專賣)", price: 70},
+        {name: "草莓", price: 60},
+        {name: "草莓蕃茄", price: 60},
+        {name: "草莓葡萄", price: 60},
+        {name: "老闆亂串", price: 50},
+        {name: "無籽葡萄", price: 50},
+        {name: "番茄蜜餞", price: 40},
+        {name: "純蕃茄", price: 40},
+        {name: "藍莓", price: 40},
+        {name: "蜜餞", price: 35},
+        {name: "橘子", price: 35},
+        {name: "蓮霧糖(一串一顆)", price: 60}
+    ]
+},
+{ 
+    id: 9,
+    name: "彭大媽 鳥蛋達人", 
+    cover: "https://i.meee.com.tw/oMnEXCU.jpg", 
+    type: "小吃", 
+    lat: 25.007964, lng: 121.453396, 
+    menu: [
+        {name: "鳥蛋(每串7顆)", price: 35},
+        {name: "吻仔魚鳥蛋(一份7顆)", price: 45},
+        {name: "起司鳥蛋(一份7顆)", price: 60}
+    ]
+},
+{ 
+    id: 10,
+    name: "阿勝 鹹水雞麻辣雞",
+    cover: "https://i.meee.com.tw/ZaF3s0W.jpg", 
+    type: "小吃", 
+    lat: 25.007964, lng: 121.453398, 
+    menu: [
+        {name: "半雞(含雞腿/雞胸/雞翅)", price: 130},
+        {name: "雞腿", price: 60},
+        {name: "雞胸", price: 60},
+        {name: "雞翅 (1隻)", price: 20},
+        {name: "雞翅 (3隻)", price: 50},
+        {name: "串類 (一串)", price: 20},
+        {name: "蔬菜 (一份)", price: 20},
+        {name: "內臟/滷味 (每樣)", price: 20},
+        {name: "備註：食材夾一個代表", price: 0}
+    ]
+},
+{ 
+    id: 11,
+    name: "麥 木瓜牛奶", 
+    cover: "https://i.meee.com.tw/AehBoH6.jpg",
+    type: "飲料", 
+    lat: 25.007905, lng: 121.453418, 
+    menu: [
+        {name: "木瓜牛奶 (700cc)", price: 65},
+        {name: "酪梨牛奶 (700cc)", price: 85},
+        {name: "酪梨布丁牛奶 (統一布丁)", price: 90},
+        {name: "柳丁汁 (中瓶)", price: 85},
+        {name: "柳丁汁 (大瓶)", price: 160},
+        {name: "西瓜汁 (季節限定)", price: 50},
+        {name: "西瓜牛奶 (季節限定)", price: 60},
+        {name: "草莓牛奶 (季節限定-實價)", price: 0}
+    ]
+},
+{ 
+    id: 12,
+    name: "坤正 滷味",
+    cover: "https://i.meee.com.tw/snIS2Db.jpg",  
+    type: "小吃", 
+    lat: 25.007900, lng: 121.453435, 
+    menu: [
+        {name: "高麗菜", price: 30},
+        {name: "玉米筍", price: 30},
+        {name: "招牌酸菜", price: 30},
+        {name: "雲耳", price: 30},
+        {name: "海帶", price: 30},
+        {name: "青花菜", price: 30},
+        {name: "米腸", price: 30},
+        {name: "水晶餃", price: 20},
+        {name: "貢丸", price: 20},
+        {name: "鳥蛋", price: 20},
+        {name: "鑫鑫腸", price: 20},
+        {name: "蛋蛋花", price: 30},
+        {name: "百頁豆腐", price: 30},
+        {name: "甜不辣", price: 30},
+        {name: "人氣炸豆包", price: 30},
+        {name: "五香豆乾", price: 30},
+        {name: "招牌米血", price: 30},
+        {name: "豬頭皮", price: 30},
+        {name: "七里香", price: 30},
+        {name: "雞珍", price: 30},
+        {name: "雞心", price: 30},
+        {name: "人氣脆腸", price: 30},
+        {name: "鴨舌頭 (1支)", price: 15},
+        {name: "鴨舌頭 (4支)", price: 50},
+        {name: "強強滾鴨翅 (1支)", price: 35},
+        {name: "強強滾鴨翅 (4支)", price: 100},
+        {name: "雞爪 (1支)", price: 5},
+        {name: "毛豆 (一份)", price: 50},
+        {name: "養身辣椒 (1罐)", price: 120},
+        {name: "備註：價格隨成本異動", price: 0}
+    ]
+},
+{ 
+    id: 13,
+    name: "烤百元海鮮泰國蝦", 
+    cover: "https://i.meee.com.tw/zHaLCdn.jpg", 
+    type: "烤肉", 
+    lat: 25.008450, lng: 121.453313, 
+    menu: [
+        {name: "炙燒日本生食生蠔 (4顆)", price: 240},
+        {name: "烤澎湖生蠔 (半斤)", price: 100},
+        {name: "烤澎湖生蠔 (一斤)", price: 180},
+        {name: "奶油絲瓜蛤蜊 (10顆)", price: 140},
+        {name: "胡椒鳳螺 (500g)", price: 290},
+        {name: "乾燒蛤蜊 (15顆)", price: 130},
+        {name: "烤翠玉櫛瓜", price: 120},
+        {name: "燒烤挪威A級鯖魚", price: 190},
+        {name: "日本船凍秋刀魚 (兩隻)", price: 190},
+        {name: "鹽烤海吳郭魚 (一斤/隻)", price: 190},
+        {name: "清蒸母紅蟳 含蛋 (兩隻)", price: 290},
+        {name: "顏烤海味魚下巴 (3片)", price: 230},
+        {name: "烤台灣野生斑鳩", price: 170},
+        {name: "季節母香魚 含蛋", price: 190},
+        {name: "霜降松阪豬", price: 160},
+        {name: "烤阿根廷大魷魚", price: 240},
+        {name: "鹽烤骰子牛", price: 180},
+        {name: "炙燒生食干貝 (4顆)", price: 220},
+        {name: "烤澎湖中卷 (1隻)", price: 180},
+        {name: "焗烤奶油扇貝柱 (8顆)", price: 240},
+        {name: "烤現流無刺虱目魚肚", price: 190},
+        {name: "奶油螃蟹 (5隻)", price: 290},
+        {name: "櫻花蝦炒高麗菜", price: 110},
+        {name: "五味九孔鮑魚 (6顆)", price: 190},
+        {name: "澳洲大鮑魚沙拉冷盤 (3顆)", price: 240},
+        {name: "滑蛋豬肉粥", price: 130},
+        {name: "滑蛋牛肉粥", price: 140},
+        {name: "滑蛋海鮮粥", price: 150},
+        {name: "白飯", price: 10},
+        {name: "現榨生啤酒 (一杯)", price: 70},
+        {name: "啤酒", price: 80},
+        {name: "飲料", price: 40},
+        {name: "水", price: 20},
+        {name: "嚴選泰國蝦(胡椒/蒜頭/麻辣/檸檬/鹽烤)-半斤", price: 350},
+        {name: "嚴選泰國蝦(胡椒/蒜頭/麻辣/檸檬/鹽烤)-一斤", price: 620},
+        {name: "奶油白醬泰蝦 (半斤,約5~6隻)", price: 350},
+        {name: "川燙泰蝦 (1斤)", price: 600},
+        {name: "麻辣蝦湯 (1斤)", price: 660},
+        {name: "爆卵紅頭母蝦(胡椒/蒜頭/麻辣/檸檬/鹽烤)-一斤", price: 720},
+        {name: "佩蒂卡奶油白醬紅頭蝦 (一斤)", price: 720},
+        {name: "川燙紅頭泰國蝦 (一斤)", price: 700},
+        {name: "麻辣紅頭蝦湯 (1斤)", price: 760},
+        {name: "竹笙蒜頭雞湯 (約3人份)", price: 320},
+        {name: "干貝蛤蜊湯 (約2人份)", price: 140},
+        {name: "鮑魚海鮮羹湯 (約3人份)", price: 360},
+        {name: "豬肉炒麵/湯麵", price: 130},
+        {name: "牛肉炒麵/湯麵", price: 140},
+        {name: "海鮮炒麵/湯麵", price: 150}
+    ]
+},
+{ 
+    id: 14,
+    name: "Thai 泰的拉 手沖泰式茶飲", 
+    cover: "https://i.meee.com.tw/aZf3IqO.jpg", 
+    type: "飲料", 
+    lat: 25.008486, lng: 121.453294, 
+    menu: [
+        /* 傳統手沖系列 */
+        {name: "泰式奶茶 (L)", price: 70},
+        {name: "泰式綠奶茶 (L)", price: 70},
+        {name: "玫瑰奶茶 (L)", price: 70},
+        {name: "泰式紅茶 (L)", price: 70},
+        {name: "泰式玫瑰茶 (L)", price: 70},
+        {name: "紅鴛鴦奶茶 (泰奶+咖啡) (L)", price: 70},
+        {name: "綠鴛鴦奶茶 (泰綠+咖啡) (L)", price: 70},
+        {name: "泰奶美祿茶 (L)", price: 70},
+        {name: "泰奶玫瑰茶 (L)", price: 70},
+        {name: "蝶茉莉奶茶 (孕婦不宜) (L)", price: 70},
+
+        /* 椰奶系列 */
+        {name: "草莓椰奶 (L)", price: 70},
+        {name: "泰式厚椰奶 (L)", price: 70},
+        {name: "泰式椰奶 (L)", price: 70},
+        {name: "美祿椰奶 (L)", price: 70},
+        {name: "泰奶椰子奶 (L)", price: 70},
+        {name: "泰緣椰子奶 (L)", price: 70},
+        {name: "可可椰奶 (L)", price: 70},
+        {name: "咖啡椰奶 (L)", price: 70},
+        {name: "阿華田椰奶 (L)", price: 70},
+        {name: "香蕉椰奶 (L)", price: 70},
+
+        /* 神童系列 */
+        {name: "草莓牛奶 (L)", price: 70},
+        {name: "青蘋果牛奶 (L)", price: 70},
+        {name: "草莓氣泡多多 (L)", price: 70},
+        {name: "青蘋果氣泡多多 (L)", price: 70},
+
+        /* 咖啡/美祿系列 */
+        {name: "美祿牛奶 (L)", price: 70},
+        {name: "阿華田牛奶 (L)", price: 70},
+        {name: "可可牛奶 (L)", price: 70},
+        {name: "咖啡牛奶 (L)", price: 70},
+
+        /* 其他選項 */
+        {name: "更換為 M 杯 (500cc)", price: -20},
+        {name: "自備環保杯 (折扣)", price: -5},
+        {name: "備註：溫度(少/微/去冰/溫/熱)", price: 0},
+        {name: "備註：甜度(泰國甜/7/5/3/1分糖)", price: 0}
+    ]
+},
+{ 
+    id: 15,
+    name: "阿伯地瓜球", 
+    cover: "https://i.meee.com.tw/rDaO6rh.jpg", 
+    type: "小吃", 
+    lat: 25.008474, lng: 121.453302, 
+    menu: [
+        /* 小包 10顆 $20 */
+        {name: "原味地瓜球 (小/10顆)", price: 20},
+        {name: "梅子粉地瓜球 (小/10顆)", price: 20},
+        {name: "巧克力地瓜球 (小/10顆)", price: 20},
+        {name: "胡椒鹽地瓜球 (小/10顆)", price: 20},
+        {name: "花生粉地瓜球 (小/10顆)", price: 20},
+        {name: "草莓粉地瓜球 (小/10顆)", price: 20},
+
+        /* 中包 15顆 $30 */
+        {name: "原味地瓜球 (中/15顆)", price: 30},
+        {name: "梅子粉地瓜球 (中/15顆)", price: 30},
+        {name: "巧克力地瓜球 (中/15顆)", price: 30},
+        {name: "胡椒鹽地瓜球 (中/15顆)", price: 30},
+        {name: "花生粉地瓜球 (中/15顆)", price: 30},
+        {name: "草莓粉地瓜球 (中/15顆)", price: 30},
+
+        /* 大包 25顆 $50 */
+        {name: "原味地瓜球 (大/25顆)", price: 50},
+        {name: "梅子粉地瓜球 (大/25顆)", price: 50},
+        {name: "巧克力地瓜球 (大/25顆)", price: 50},
+        {name: "胡椒鹽地瓜球 (大/25顆)", price: 50},
+        {name: "花生粉地瓜球 (大/25顆)", price: 50},
+        {name: "草莓粉地瓜球 (大/25顆)", price: 50}
+    ]
+},
+{ 
+    id: 16,
+    name: "夜店鍋燒麵", 
+    cover: "https://i.meee.com.tw/GJ1GcPX.jpg", 
+    type: "小吃", 
+    lat: 25.008452, lng: 121.453327, 
+    menu: [
+        /* 飯類 */
+        {name: "雞肉飯", price: 40},
+        {name: "滷肉飯", price: 35},
+        /* 雲吞類 */
+        {name: "乾雲吞", price: 70},
+        {name: "紅油抄手", price: 70},
+        /* 湯類 */
+        {name: "味噌湯", price: 30},
+        {name: "味噌湯加蛋", price: 40},
+        {name: "貢丸湯", price: 35},
+        {name: "蛋花湯", price: 35},
+        {name: "魚丸湯", price: 35},
+        {name: "豬肝湯", price: 60},
+        {name: "海鮮湯", price: 60},
+        {name: "虱目魚湯", price: 70},
+        {name: "鮮蝦雲吞湯", price: 60},
+        /* 麵類 */
+        {name: "乾麵", price: 40},
+        {name: "麻辣乾麵", price: 40},
+        {name: "鮮蝦雲吞麵", price: 80},
+        {name: "鍋燒意麵", price: 100},
+        {name: "鍋燒烏龍麵", price: 100},
+        {name: "鍋燒雞絲麵", price: 100},
+        /* 粥類 */
+        {name: "廣東粥", price: 80},
+        {name: "皮蛋瘦肉粥", price: 80},
+        {name: "吻仔魚粥", price: 80},
+        {name: "海鮮粥", price: 100},
+        {name: "虱目魚粥", price: 100}
+    ]
+},
+{ 
+    id: 17,
+    name: "京都明太子起司烤餅", 
+    cover: "https://i.meee.com.tw/WtXMb3a.jpg", 
+    type: "小吃", 
+    lat: 25.008374, lng: 121.453336, 
+    menu: [
+        {name: "明太子起司烤餅", price: 70},
+        {name: "明太子蟹肉起司烤餅", price: 80},
+        {name: "明太子白玉起司烤餅", price: 90},
+        {name: "明太子火腿起司烤餅", price: 80},
+        {name: "明太子豬肉堡起司烤餅", price: 90},
+        {name: "明太子雞肉堡起司烤餅", price: 90},
+        {name: "明太子牛肉堡起司烤餅", price: 95},
+        {name: "明太子煙燻培根起司烤餅", price: 80},
+        {name: "明太子德式香腸起司烤餅", price: 80},
+        {name: "明太子海陸起司烤餅", price: 100},
+        {name: "黑糖麻糬起司烤餅(素)", price: 80},
+        {name: "純原味起司烤餅(素)", price: 70}
+    ]
+},
+{ 
+    id: 18,
+    name: "小楊脆腸", 
+    cover: "https://i.meee.com.tw/UV7zgAE.jpg", 
+    type: "小吃", 
+    lat: 25.008328, lng: 121.453348, 
+    menu: [
+        {name: "脆腸 (一份)", price: 60},
+        {name: "小黃瓜 (一份)", price: 50},
+        {name: "鳳爪 (一份)", price: 50},
+        {name: "鴨胗 (兩顆)", price: 50},
+        {name: "豬頭皮 (一份)", price: 50},
+        {name: "香菇 (一份)", price: 35},
+        {name: "鴨心 (一串)", price: 35},
+        {name: "玉子燒 (一個)", price: 35},
+        {name: "黑輪 (兩條)", price: 30},
+        {name: "米血 (兩條)", price: 30},
+        {name: "鴨翅 (一隻)", price: 30},
+        {name: "鴨血 (一份)", price: 30},
+        {name: "大貢丸 (一顆)", price: 30},
+        {name: "筍片 (一份)", price: 30},
+        {name: "玉米筍 (一份)", price: 30},
+        {name: "花椰菜 (一份)", price: 30},
+        {name: "木耳 (一份)", price: 30},
+        {name: "香菇貢丸 (三顆)", price: 30},
+        {name: "豆包 (一片)", price: 25},
+        {name: "百葉 (一條)", price: 25},
+        {name: "米腸 (一條)", price: 25},
+        {name: "海帶 (兩條)", price: 25},
+        {name: "甜不辣 (三片)", price: 25},
+        {name: "豆干 (三塊)", price: 20},
+        {name: "素腰花 (四個)", price: 20},
+        {name: "香竹腸 (三個)", price: 20},
+        {name: "鑫鑫腸 (四條)", price: 20}
+    ]
+},
+{ 
+    id: 18,
+    name: "綠豆沙專賣", 
+    cover: "https://i.meee.com.tw/QpF1eou.jpg", 
+    type: "飲料", 
+    lat: 25.008314, lng: 121.453384, 
+    menu: [
+        /* 綠豆沙系列 */
+        {name: "綠豆沙牛乳 (小)", price: 55},
+        {name: "綠豆沙牛乳 (大)", price: 65},
+        {name: "綠豆冰沙 (小)", price: 45},
+        {name: "綠豆冰沙 (大)", price: 65},
+
+        /* 其他口味冰沙 (小) */
+        {name: "花生冰沙 (小)", price: 55},
+        {name: "可可冰沙 (小)", price: 55},
+        {name: "芋頭冰沙 (小)", price: 55},
+        {name: "草莓冰沙 (小)", price: 50},
+        {name: "芒果冰沙 (小)", price: 45},
+
+        /* 其他口味冰沙 (大) */
+        {name: "花生冰沙 (大)", price: 65},
+        {name: "可可冰沙 (大)", price: 65},
+        {name: "芋頭冰沙 (大)", price: 65},
+        {name: "草莓冰沙 (大)", price: 60},
+        {name: "芒果冰沙 (大)", price: 55},
+
+        /* 客製化選項 */
+        {name: "牛乳更換燕麥奶", price: 10}
+    ]
+},
+{ 
+    id: 19,
+    name: "雞窩", 
+    cover: "https://i.meee.com.tw/qAdZiQi.jpg", 
+    type: "炸物", 
+    lat: 25.007930, lng: 121.453536, 
+    menu: [
+        /* 鹽酥類 */
+        {name: "無骨鹹酥雞 (小)", price: 55},
+        {name: "無骨鹹酥雞 (大)", price: 75},
+        {name: "魷魚 (小)", price: 55},
+        {name: "魷魚 (大)", price: 75},
+        {name: "海麻糬 (小)", price: 55},
+        {name: "海麻糬 (大)", price: 75},
+        {name: "龍珠 (小)", price: 50},
+        {name: "龍珠 (大)", price: 100},
+        {name: "白蝦 (小)", price: 50},
+        {name: "白蝦 (大)", price: 100},
+        {name: "柳葉魚 (兩條)", price: 25},
+        {name: "米血", price: 30},
+        {name: "雞皮", price: 35},
+        {name: "豆干", price: 25},
+        {name: "魚板", price: 25},
+        {name: "甜不辣", price: 30},
+        {name: "百葉豆腐", price: 35},
+        {name: "芋粿", price: 30},
+        {name: "芋簽", price: 15},
+        {name: "米腸", price: 25},
+        {name: "雞蛋豆腐", price: 55},
+        {name: "雞屁股", price: 30},
+        {name: "雞心", price: 30},
+        {name: "雞胗", price: 30},
+        {name: "小熱狗", price: 30},
+        {name: "花枝丸", price: 35},
+        {name: "蘿蔔糕", price: 30},
+        {name: "皮蛋", price: 20},
+        {name: "月亮蝦餅", price: 55},
+
+        /* 炸雞類 */
+        {name: "脆皮雞排", price: 80},
+        {name: "雞腿", price: 55},
+        {name: "雞排", price: 45},
+        {name: "雞翅", price: 25},
+        {name: "麥克雞塊", price: 35},
+        {name: "起士雞排", price: 35},
+        {name: "檸檬雞柳條", price: 35},
+        {name: "起士豬排", price: 35},
+
+        /* 馬鈴薯類 */
+        {name: "起司薯球", price: 45},
+        {name: "原味脆薯", price: 40},
+        {name: "起司脆薯", price: 40},
+        {name: "薯條", price: 40},
+        {name: "薯餅", price: 40},
+        {name: "薯格格", price: 40},
+        {name: "起司格格", price: 40},
+
+        /* 甜點類 */
+        {name: "奶滋可麗餅", price: 30},
+        {name: "湯圓", price: 35},
+        {name: "芋丸", price: 40},
+        {name: "煉乳銀絲卷 (芋頭/黑糖/奶油/鮮奶)", price: 35},
+        {name: "地瓜條 (梅子粉/胡椒粉)", price: 40},
+        {name: "香芋片 (梅子粉/胡椒粉)", price: 30},
+        {name: "芋頭餅", price: 25},
+        {name: "洋蔥圈", price: 35},
+        {name: "乳酪棒", price: 45},
+        {name: "甜米糕", price: 35},
+        {name: "爆漿餐包", price: 40},
+
+        /* 蔬菜類 */
+        {name: "綜合菇", price: 50},
+        {name: "杏鮑菇", price: 50},
+        {name: "四季豆", price: 35},
+        {name: "青椒", price: 35},
+        {name: "白花菜", price: 35},
+        {name: "綠花耶", price: 35},
+        {name: "玉米筍", price: 35},
+
+        /* 備註選項 */
+        {name: "辣度：小辣/中辣/大辣", price: 0},
+        {name: "胡椒：多/少", price: 0}
+    ]
+},
+{ 
+    id: 20,
+    name: "好味滷雞腳", 
+    cover: "https://i.meee.com.tw/qMH6WAd.jpg",  
+    type: "小吃", 
+    lat: 25.007222, lng: 121.453819, 
+    menu: [
+        {name: "大碗", price: 160},
+        {name: "小碗", price: 130}
+    ]
+},
+{ 
+    id: 21,
+    name: "陳記 九龍城香港茶", 
+    cover: "https://i.meee.com.tw/4WFuWCQ.jpg",  
+    type: "飲料", 
+    lat: 25.007257, lng: 121.453839, 
+    menu: [
+        {name: "黃金油切綠茶", price: 40},
+        {name: "鮮奶蓋紅茶", price: 60},
+        {name: "鮮奶蓋綠茶", price: 60},
+        {name: "鮮奶蓋烏龍", price: 60},
+        {name: "港奶凍", price: 60},
+        {name: "龜苓膏奶凍", price: 60},
+        {name: "玫瑰凍檸茶", price: 60},
+        {name: "玫瑰鮮奶茶", price: 60},
+        {name: "凍檸茶", price: 55},
+        {name: "凍檸綠", price: 55},
+        {name: "絲襪奶茶", price: 60},
+        {name: "凍鮮奶茶", price: 60},
+        {name: "高山蜜烏龍", price: 40},
+        {name: "黑豆水", price: 35},
+        {name: "多多綠", price: 60},
+        {name: "冬瓜檸檬", price: 50},
+        {name: "茶", price: 30},
+        {name: "牛奶", price: 50}
+    ]
+},
+{ 
+    id: 22,
+    name: "基隆廟口 一口吃香腸",
+    cover: "https://i.meee.com.tw/r22RTcV.jpg",  
+    type: "小吃", 
+    lat: 25.007268, lng: 121.453860, 
+    menu: [
+        {name: "一串 (4個)", price: 35},
+        {name: "小份 (7個)", price: 60},
+        {name: "大份 (12個)", price: 100}
+    ]
+},
+{ 
+    id: 23,
+    name: "雞蛋仔", 
+    cover: "https://i.meee.com.tw/5JZybzM.jpg", 
+    type: "點心", 
+    lat: 25.006692, lng: 121.454152, 
+    menu: [
+        {name: "原味", price: 60},
+        {name: "起司", price: 80},
+        {name: "黑糖麻糬", price: 80},
+        {name: "海苔肉鬆", price: 80},
+        {name: "OREO巧克力", price: 80},
+        {name: "花生脆巧克力", price: 80},
+        {name: "抹茶OREO", price: 80},
+        {name: "巧克力黑糖麻糬", price: 90},
+        {name: "水果黑森林", price: 100},
+        {name: "水果繽紛樂", price: 100},
+        {name: "港式-經典原味", price: 60},
+        {name: "港式-香濃巧克力", price: 70},
+        {name: "港式-日式抹茶", price: 70},
+        {name: "港式-酸甜草莓", price: 70},
+        {name: "港式-芋香紫薯", price: 70},
+        /* 加購選項 */
+        {name: "加購：起司", price: 20},
+        {name: "加購：肉鬆", price: 20},
+        {name: "加購：黑糖麻糬", price: 20},
+        {name: "加購：OREO碎", price: 10},
+        {name: "加購：花生碎", price: 10},
+        {name: "加購：芝麻", price: 10},
+        {name: "加購：蔓越莓", price: 10},
+        {name: "加購：巧克力醬", price: 10},
+        {name: "加購：草莓醬", price: 10},
+        {name: "加購：煉乳", price: 10},
+        {name: "加購：蜂蜜糖漿", price: 10}
+    ]
+},
+{ 
+    id: 24,
+    name: "可麗餅", 
+    cover: "https://i.meee.com.tw/s3o1HP6.jpg", 
+    type: "點心", 
+    lat: 25.006183, lng: 121.454542, 
+    menu: [
+        /* 甜味抹醬系列 */
+        {name: "巧克力醬", price: 50},
+        {name: "椰香奶酥", price: 50},
+        {name: "芋香奶酥", price: 50},
+        {name: "葡萄奶酥", price: 50},
+        {name: "花生醬", price: 50},
+        {name: "草莓醬", price: 50},
+        {name: "藍莓醬", price: 50},
+        {name: "抹茶醬", price: 50},
+        {name: "香蒜醬", price: 50},
+        {name: "蜂蜜醬", price: 50},
+        {name: "花生巧克力", price: 55},
+        {name: "蜂蜜煉乳", price: 55},
+        {name: "巧克力椰香奶酥", price: 60},
+        
+        /* 創意組合系列 */
+        {name: "花生巧克力香蕉", price: 70},
+        {name: "煉乳香蕉巧克力", price: 70},
+        {name: "巧克力棉花糖", price: 70},
+        {name: "巧克力起司", price: 70},
+        {name: "香蒜起司", price: 70},
+        {name: "乳酪起司", price: 80},
+        
+        /* 鹹味系列 */
+        {name: "玉米火腿起司", price: 75},
+        {name: "照燒培根起司", price: 85},
+        {name: "照燒雞肉起司", price: 85},
+        {name: "海陸總匯", price: 110},
+        
+        /* 加購選項 */
+        {name: "加購：抹醬加厚", price: 10},
+        {name: "加購：OREO脆片", price: 10},
+        {name: "加購：彩色米", price: 10},
+        {name: "加購：香蕉", price: 20},
+        {name: "加購：起司片", price: 20},
+        {name: "加購：乳酪絲", price: 30}
+    ]
+},
+{ 
+    id: 25,
+    name: "羊羊花生捲冰淇淋", 
+    cover: "https://i.meee.com.tw/LPpb7Hj.jpg", 
+    type: "點心", 
+    lat: 25.006163, lng: 121.454574, 
+    menu: [
+        {name: "花生捲冰淇淋", price: 60},
+        {name: "芝麻捲冰淇淋", price: 60},
+        {name: "花生捲 (純花生沒有冰)", price: 60},
+        {name: "冰淇淋 (碗裝3球)", price: 60},
+        {name: "花生芝麻捲冰淇淋", price: 70},
+        {name: "OREO花生捲冰淇淋", price: 80},
+        {name: "OREO芝麻捲冰淇淋", price: 80},
+        /* 備註選項 */
+        {name: "任選兩球：芋頭/香草/酸梅/草莓/鳳梨/巧克力", price: 0}
+    ]
+},
+{ 
+    id: 26,
+    name: "QQ涼圓", 
+    cover: "https://i.meee.com.tw/asC8PgI.jpg", 
+    type: "點心", 
+    lat: 25.007183, lng: 121.453860, 
+    menu: [
+        /* 紅豆口味 */
+        {name: "紅豆涼圓 (7顆)", price: 40},
+        {name: "紅豆涼圓 (14顆)", price: 70},
+        {name: "紅豆涼圓 (20顆)", price: 100},
+        
+        /* 綠豆口味 */
+        {name: "綠豆涼圓 (7顆)", price: 40},
+        {name: "綠豆涼圓 (14顆)", price: 70},
+        {name: "綠豆涼圓 (20顆)", price: 100},
+        
+        /* 草莓口味 */
+        {name: "草莓涼圓 (7顆)", price: 40},
+        {name: "草莓涼圓 (14顆)", price: 70},
+        {name: "草莓涼圓 (20顆)", price: 100},
+        
+        /* 哈密瓜口味 */
+        {name: "哈密瓜涼圓 (7顆)", price: 40},
+        {name: "哈密瓜涼圓 (14顆)", price: 70},
+        {name: "哈密瓜涼圓 (20顆)", price: 100},
+        
+        /* 菜燕與布丁 */
+        {name: "手工菜燕 (1個)", price: 35},
+        {name: "手工菜燕 (3個)", price: 100},
+        {name: "雞蛋布丁", price: 40},
+        {name: "巧克力布丁", price: 40},
+        {name: "杏仁豆腐", price: 50}
+    ]
+},
+{ 
+    id: 27,
+    name: "鯛魚燒", 
+    cover: "https://i.meee.com.tw/DQqiBsz.jpg", 
+    type: "點心", 
+    lat: 25.007197, lng: 121.453863, 
+    menu: [
+        {name: "卡士達", price: 50},
+        {name: "巧克力", price: 50},
+        {name: "蜜紅豆", price: 50},
+        {name: "棉花糖", price: 50},
+        {name: "起司玉米", price: 60},
+        {name: "花生湯圓", price: 60},
+        {name: "芝麻湯圓", price: 60},
+        {name: "卡士達OREO", price: 60},
+        {name: "卡士達葡萄乾", price: 60},
+        {name: "卡士達蔓越莓", price: 60}
+    ]
+},
+{ 
+    id: 28,
+    name: "癮手沖泰奶", 
+    cover: "https://i.meee.com.tw/Q5FIBQf.jpg", 
+    type: "飲料", 
+    lat: 25.007485, lng: 121.453611, 
+    menu: [
+        {name: "泰式奶茶", price: 70},
+        {name: "泰式奶綠", price: 70},
+        {name: "恐龍美祿", price: 70},
+        {name: "煉乳咖啡", price: 70},
+        {name: "泰式檸檬紅茶", price: 70},
+        {name: "紅糖檸檬蘇打", price: 70},
+        {name: "綠糖檸檬蘇打", price: 70},
+        {name: "粉紅凍奶", price: 70},
+        {name: "泰式綠糖奶", price: 70},
+        {name: "泰式玫瑰奶茶", price: 80},
+        {name: "薰衣草奶茶", price: 80},
+        {name: "泰式紅茶", price: 50},
+        /* 備註選項 */
+        {name: "甜度：泰國甜(14分)/正常(10分)/半糖(7分)/微糖(3分)", price: 0},
+        {name: "溫度：正常冰/少冰/微冰/去冰/熱飲", price: 0}
+    ]
+},
+{ 
+    id: 29,
+    name: "碳烤", 
+    cover: "https://i.meee.com.tw/FJp7Y0G.jpg", 
+    type: "燒烤", 
+    lat: 25.006855, lng: 121.453914, 
+    menu: [
+        {name: "七里香", price: 50},
+        {name: "香腸", price: 50}
+    ]
+},
+{ 
+    id: 30,
+    name: "川督 螺絲粉", 
+    cover: "https://i.meee.com.tw/aXjxTHB.jpg", 
+    type: "小吃", 
+    lat: 25.007193, lng: 121.453729, 
+    menu: [
+        {name: "螺絲粉", price: 80},
+        {name: "螺絲粉＋肉片", price: 120},
+        {name: "螺絲粉＋大腸", price: 120},
+        {name: "螺絲粉＋牛肚", price: 120}
+    ]
+},
+{ 
+    id: 31,
+    name: "保暖衣", 
+    type: "服飾", 
+    lat: 25.006702, lng: 121.454193, 
+    menu: [
+        {name: "保暖衣 (1件)", price: 190},
+        {name: "保暖衣 (2件)", price: 300}
+    ]
+},
+{ 
+    id: 32,
+    name: "大大燒烤", 
+    cover: "https://i.meee.com.tw/4OgDiti.jpg", 
+    type: "燒烤", 
+    lat: 25.007324, lng: 121.453686, 
+    menu: [
+        {name: "大肉串 (1支)", price: 80},
+        {name: "大肉串 (4支)", price: 300},
+        {name: "酥脆大腸串", price: 0},
+        {name: "脂香尾椎串", price: 0},
+        {name: "香酥雞皮串", price: 0},
+        {name: "爆汁雞心串", price: 0},
+        {name: "中節雞肉串", price: 0},
+        {name: "蜜汁雞肉串", price: 0},
+        {name: "霜降豬肉串", price: 0},
+        {name: "厚呷牛肉串", price: 0}
+    ]
+},
+{ 
+    id: 33,
+    name: "炸彈蔥油餅", 
+    cover: "https://i.meee.com.tw/Ph3G0nX.jpg", 
+    type: "小吃", 
+    lat: 25.006977, lng: 121.453833, 
+    menu: [
+        {name: "單蛋", price: 50},
+        {name: "雙蛋", price: 60}
+    ]
+},
+{ 
+    id: 34,
+    name: "不吃不可 脆皮糖葫蘆", 
+    cover: "https://i.meee.com.tw/F8eMnCd.jpg", 
+    type: "點心", 
+    lat: 25.006931, lng: 121.453941, 
+    menu: [
+        {name: "草莓 (1串)", price: 60},
+        {name: "草莓 (2串)", price: 100},
+        {name: "蘋果", price: 65},
+        /* 三串100系列 */
+        {name: "番茄 (1串)", price: 40},
+        {name: "番茄蜜餞 (1串)", price: 40},
+        {name: "綠葡萄 (1串)", price: 40},
+        {name: "橘子綜合 (1串)", price: 40},
+        {name: "純蜜餞 (1串)", price: 40},
+        {name: "藍莓 (1串)", price: 40},
+        {name: "優惠：番茄/葡萄/橘子/蜜餞/藍莓任選 (3串)", price: 100}
+    ]
+},
+{ 
+    id: 35,
+    name: "果汁牛奶飲品", 
+    cover: "https://i.meee.com.tw/5Q3fTX2.jpg", 
+    type: "飲料", 
+    lat: 25.006825, lng: 121.454051, 
+    menu: [
+        {name: "鮮奶綠茶", price: 40},
+        {name: "綠茶 (有糖/無糖)", price: 30},
+        {name: "豆漿紅茶", price: 40},
+        {name: "鮮奶紅茶", price: 40},
+        {name: "古早味紅茶", price: 30},
+        {name: "冬瓜鮮奶/檸檬", price: 40},
+        {name: "冬瓜茶", price: 30},
+        {name: "芒果冰沙", price: 70},
+        {name: "綠豆冰沙", price: 50},
+        {name: "奇異果加蘋果", price: 80},
+        {name: "苦瓜汁", price: 80},
+        {name: "奇異果多多", price: 60},
+        {name: "綜合果汁", price: 70},
+        {name: "芭樂汁", price: 60},
+        {name: "蕃茄汁", price: 60},
+        {name: "紅蘿蔔加鳳梨", price: 60},
+        {name: "鳳梨汁", price: 60},
+        {name: "蘋果茶", price: 60},
+        {name: "西瓜汁", price: 40},
+        {name: "西瓜椰奶", price: 60},
+        {name: "多多綠茶", price: 40},
+        {name: "芹菜汁", price: 60},
+        {name: "火龍果加酪梨 (700cc)", price: 90},
+        {name: "珍珠鮮奶茶 (700cc)", price: 60},
+        {name: "芒果牛奶", price: 80},
+        {name: "酪梨牛奶", price: 70},
+        {name: "綠豆沙冰沙", price: 60},
+        {name: "芋頭鮮奶", price: 60},
+        {name: "紅豆牛奶", price: 60},
+        {name: "南瓜牛奶", price: 60},
+        {name: "火龍果牛奶", price: 70},
+        {name: "木瓜牛奶", price: 60},
+        {name: "蘋果牛奶", price: 50},
+        {name: "西瓜牛奶", price: 50},
+        {name: "草莓牛奶", price: 60},
+        {name: "香蕉牛奶", price: 60},
+        {name: "奶茶布丁", price: 60},
+        {name: "鮮奶仙草/珍珠", price: 40}
+    ]
+},
+{ 
+    id: 36,
+    name: "台灣美味米血糕", 
+    cover: "https://i.meee.com.tw/cFVl73u.jpg", 
+    type: "小吃", 
+    lat: 25.006699, lng: 121.454179, 
+    menu: [
+        {name: "米血糕 (小支)", price: 25},
+        {name: "米血糕 (大支)", price: 40},
+        /* 備註選項 */
+        {name: "辣度：小辣/大辣", price: 0}
+    ]
+},
+{ 
+    id: 37,
+    name: "HOUA雞蛋仔", 
+    cover: "https://i.meee.com.tw/xsmiUjo.jpg", 
+    type: "點心", 
+    lat: 25.006692, lng: 121.454152, 
+    menu: [
+        /* 招牌系列 */
+        {name: "經典原味", price: 80},
+        {name: "溫情可可", price: 70},
+        {name: "日式抹茶", price: 70},
+        {name: "奶香煉乳", price: 70},
+        {name: "香醇蜂蜜", price: 70},
+        {name: "OREO碎", price: 70},
+        
+        /* 特色系列 */
+        {name: "蔓越莓果", price: 70},
+        {name: "甜蜜紅豆", price: 70},
+        {name: "歐北亂加", price: 70},
+        {name: "巧克力豆", price: 80},
+        {name: "福源花生", price: 70},
+        {name: "鹹香乳酪丁", price: 80},
+        {name: "QQ麻吉", price: 80},
+        {name: "黑糖麻糬", price: 80},
+        {name: "酥香肉鬆", price: 80},
+        
+        /* 加料選項 */
+        {name: "加料：OREO/蔓越莓/煉乳/蜂蜜/花生碎/蜜紅豆", price: 10},
+        {name: "加料：巧克力豆/QQ麻吉/黑糖麻吉/乳酪丁/肉鬆", price: 20}
+    ]
+},
+{ 
+    id: 38,
+    name: "戀鮮乳", 
+    cover: "https://i.meee.com.tw/DsEPdW7.jpg", 
+    type: "點心/飲料", 
+    lat: 25.006594, lng: 121.454225, 
+    menu: [
+        /* 茶飲系列 */
+        {name: "綠茶", price: 30},
+        {name: "紅茶", price: 30},
+        {name: "冬瓜茶", price: 30},
+        {name: "冬瓜綠茶", price: 30},
+        {name: "冬瓜紅茶", price: 30},
+        {name: "冬瓜檸檬", price: 40},
+        {name: "多多綠茶", price: 50},
+        {name: "柳橙綠茶", price: 50},
+        
+        /* 鮮奶與果汁系列 */
+        {name: "鮮奶紅茶", price: 50},
+        {name: "冬瓜鮮奶", price: 50},
+        {name: "綠茶鮮奶", price: 50},
+        {name: "黑糖鮮奶茶", price: 55},
+        {name: "手工奶酪鮮奶茶", price: 70},
+        {name: "綜合果汁 (M)", price: 70},
+        {name: "綜合果汁 (L)", price: 90},
+        {name: "紅蘿蔔牛奶 (M)", price: 60},
+        {name: "紅蘿蔔牛奶 (L)", price: 80},
+        {name: "香蕉牛奶 (M)", price: 60},
+        {name: "香蕉牛奶 (L)", price: 80},
+        {name: "蘋果香蕉牛奶", price: 80},
+        {name: "蘋果紅蘿蔔牛奶 (M)", price: 60},
+        {name: "蘋果紅蘿蔔牛奶 (L)", price: 80},
+        {name: "蘋果冰茶", price: 60},
+        {name: "蘋果牛奶 (M)", price: 70},
+        {name: "蘋果牛奶 (L)", price: 90},
+        {name: "芒果牛奶 (M)", price: 70},
+        {name: "芒果牛奶 (L)", price: 90},
+        {name: "草莓牛奶 (M)", price: 70},
+        {name: "草莓牛奶 (L)", price: 90},
+        {name: "酪梨牛奶 (M)", price: 70},
+        {name: "酪梨牛奶 (L)", price: 90},
+        {name: "木瓜牛奶 (M)", price: 50},
+        {name: "木瓜牛奶 (L)", price: 70},
+        {name: "芒果柳橙", price: 70},
+
+        /* 甜點與生乳捲 */
+        {name: "泡芙 (1個)", price: 35},
+        {name: "泡芙 (4個)", price: 120},
+        {name: "泡芙 (8個)", price: 200},
+        {name: "鮮奶生乳捲 (半捲)", price: 100},
+        {name: "草莓生乳捲 (半捲)", price: 100},
+        {name: "紅茶生乳捲 (半捲)", price: 100},
+        {name: "芒果生乳捲 (半捲)", price: 100},
+        {name: "奶酪 (1個)", price: 50},
+        {name: "奶酪 (3個)", price: 120},
+        {name: "舒芙蕾蛋糕 (1個)", price: 120},
+        {name: "舒芙蕾蛋糕 (2個)", price: 200},
+        {name: "提拉米蘇 (1個)", price: 70},
+        {name: "提拉米蘇 (2個)", price: 120},
+
+        /* 餅乾與伴手禮 */
+        {name: "原味曲奇 (1盒)", price: 59},
+        {name: "原味曲奇 (2盒)", price: 99},
+        {name: "巧克力曲奇 (1盒)", price: 59},
+        {name: "巧克力曲奇 (2盒)", price: 99},
+        {name: "鳳梨一口酥 (1盒)", price: 65},
+        {name: "鳳梨一口酥 (2盒)", price: 110},
+        {name: "花生一口酥 (1盒)", price: 65},
+        {name: "花生一口酥 (2盒)", price: 110},
+        {name: "鮮奶燒餅 (1盒)", price: 65},
+        {name: "鮮奶燒餅 (2盒)", price: 110},
+        {name: "大甲奶油酥餅-肉餅 (1個)", price: 59},
+        {name: "大甲奶油酥餅-肉餅 (2個)", price: 99},
+        {name: "大甲奶油酥餅-鳳梨 (1個)", price: 59},
+        {name: "大甲奶油酥餅-鳳梨 (2個)", price: 99}
+    ]
+},
+{ 
+    id: 39,
+    name: "何佳佳純手工蔥油餅",
+    cover: "https://i.meee.com.tw/2mnvyif.jpg", 
+    type: "小吃", 
+    lat: 25.006564, lng: 121.454257, 
+    menu: [
+        /* 原味 */
+        {name: "原味 (一份/1.4張)", price: 35},
+        {name: "原味 (半張)", price: 60},
+        {name: "原味 (全張)", price: 110},
+        
+        /* 胡椒 */
+        {name: "胡椒 (一份/1.4張)", price: 35},
+        {name: "胡椒 (半張)", price: 60},
+        {name: "胡椒 (全張)", price: 110},
+
+        /* 芥末 */
+        {name: "芥末 (一份/1.4張)", price: 35},
+        {name: "芥末 (半張)", price: 60},
+        {name: "芥末 (全張)", price: 110},
+
+        /* 梅子 */
+        {name: "梅子 (一份/1.4張)", price: 35},
+        {name: "梅子 (半張)", price: 60},
+        {name: "梅子 (全張)", price: 110},
+
+        /* 海苔 */
+        {name: "海苔 (一份/1.4張)", price: 35},
+        {name: "海苔 (半張)", price: 60},
+        {name: "海苔 (全張)", price: 110},
+
+        /* 辣粉 */
+        {name: "辣粉 (一份/1.4張)", price: 35},
+        {name: "辣粉 (半張)", price: 60},
+        {name: "辣粉 (全張)", price: 110},
+
+        /* 咖哩 */
+        {name: "咖哩 (一份/1.4張)", price: 35},
+        {name: "咖哩 (半張)", price: 60},
+        {name: "咖哩 (全張)", price: 110},
+
+        /* 起司 */
+        {name: "起司 (一份/1.4張)", price: 35},
+        {name: "起司 (半張)", price: 60},
+        {name: "起司 (全張)", price: 110},
+
+        /* 雞汁蒜味 */
+        {name: "雞汁蒜味 (一份/1.4張)", price: 35},
+        {name: "雞汁蒜味 (半張)", price: 60},
+        {name: "雞汁蒜味 (全張)", price: 110},
+
+        /* 檸檬椒鹽 */
+        {name: "檸檬椒鹽 (一份/1.4張)", price: 35},
+        {name: "檸檬椒鹽 (半張)", price: 60},
+        {name: "檸檬椒鹽 (全張)", price: 110},
+
+        /* 韓式泡菜 */
+        {name: "韓式泡菜 (一份/1.4張)", price: 35},
+        {name: "韓式泡菜 (半張)", price: 60},
+        {name: "韓式泡菜 (全張)", price: 110}
+    ]
+},
+{ 
+    id: 40,
+    name: "大鶴茶", 
+    cover: "https://i.meee.com.tw/LEwWFqq.jpg",
+    type: "飲料", 
+    lat: 25.006564, lng: 121.454257, 
+    menu: [
+        /* 純茶系列 */
+        {name: "老派紅茶", price: 30},
+        {name: "茉莉綠茶", price: 35},
+        {name: "阿里山清茶", price: 35},
+        {name: "熟成冬瓜", price: 30},
+
+        /* 鮮奶系列 */
+        {name: "老派鮮奶茶", price: 65},
+        {name: "茉莉綠鮮奶茶", price: 65},
+        {name: "珍珠鮮奶茶", price: 70},
+        {name: "仙草奶凍", price: 70},
+        {name: "珍珠鮮奶", price: 80},
+        {name: "鮮頂級可可鮮奶", price: 85},
+        {name: "冬瓜鮮奶", price: 60},
+
+        /* 奶茶與雲頂系列 */
+        {name: "老派奶茶", price: 50},
+        {name: "茉莉奶茶", price: 55},
+        {name: "阿里奶青", price: 55},
+        {name: "珍珠奶茶", price: 55},
+        {name: "雲頂紅", price: 65},
+        {name: "雲頂茉莉", price: 70},
+
+        /* 特調與果茶系列 */
+        {name: "甘蔗清茶", price: 65},
+        {name: "甘蔗檸檬", price: 75},
+        {name: "檸檬綠茶", price: 60},
+        {name: "冬瓜清茶", price: 35},
+        {name: "冬瓜檸檬", price: 45},
+        {name: "多多綠茶", price: 55},
+        {name: "柳橙綠茶", price: 70},
+        {name: "柳橙多多", price: 85},
+        {name: "百香綠茶", price: 50},
+        {name: "百香甘蔗", price: 85},
+
+        /* 備註選項 */
+        {name: "甜度：無糖/一分糖/微糖/半糖/少糖/全糖", price: 0},
+        {name: "冰塊：去冰/微冰/半冰/少冰/正常", price: 0}
+    ]
+},
+{ 
+    id: 41,
+    name: "鮮匠大師 韓國拔絲熱狗", 
+    cover: "https://i.meee.com.tw/UcetPMg.jpg",
+    type: "小吃", 
+    lat: 25.006481, lng: 121.454300, 
+    menu: [
+        {name: "韓國拔絲起司棒", price: 70},
+        {name: "韓國經典拔絲熱狗", price: 70},
+        {name: "韓國脆薯拔絲熱狗", price: 70},
+        /* 備註選項 */
+        {name: "醬料：番茄醬/蜂蜜芥末/胡椒鹽/熊本海苔/泰式辣椒/明太子/帕瑪森起司", price: 0}
+    ]
+},
+{ 
+    id: 42,
+    name: "兩津 芙蓉蛋塔技術專門店", 
+    cover: "https://i.meee.com.tw/xkLFz9F.jpg",
+    type: "點心/烘焙", 
+    lat: 25.006437, lng: 121.454350, 
+    menu: [
+        {name: "芙蓉蛋塔", price: 40},
+        {name: "牛奶菠蘿", price: 40},
+        {name: "黃金流沙菠蘿", price: 45},
+        {name: "楓糖可頌", price: 40},
+        {name: "日式紅豆麻糬", price: 50},
+        {name: "明太子棒", price: 55},
+        {name: "肉桂捲", price: 55},
+        {name: "蒜香軟法麵包", price: 60}
+    ]
+},
+{ 
+    id: 43,
+    name: "大花香腸", 
+    cover: "https://i.meee.com.tw/fY5XiBH.jpg",
+    type: "小吃/燒烤", 
+    lat: 25.006165, lng: 121.454402, 
+    menu: [
+        {name: "原味", price: 50},
+        {name: "奶油", price: 50},
+        {name: "蜜汁", price: 50},
+        {name: "檸檬", price: 50},
+        {name: "蒜苗", price: 50},
+        {name: "九層塔", price: 50},
+        {name: "黑胡椒", price: 50},
+        {name: "哇沙米", price: 50},
+        {name: "牛排醬", price: 50},
+        {name: "麻辣", price: 50},
+        {name: "沙茶", price: 50},
+        {name: "蒜泥", price: 50}
+    ]
+},
+{ 
+    id: 44,
+    name: "一口煎餃", 
+    cover: "https://i.meee.com.tw/QHaqaAo.jpg",
+    type: "小吃", 
+    lat: 25.006131, lng: 121.454442, 
+    menu: [
+        {name: "煎餃 (8顆)", price: 55},
+        {name: "煎餃 (10顆)", price: 70},
+        {name: "煎餃 (15顆)", price: 100}
+    ]
+},
+{ 
+    id: 45,
+    name: "騎士現炸起司捲", 
+    cover: "https://i.meee.com.tw/IARjMNK.jpg",
+    type: "小吃", 
+    lat: 25.006093, lng: 121.454447, 
+    menu: [
+        {name: "醬爆牛肉 (1條)", price: 35},
+        {name: "醬爆牛肉 (2條)", price: 60},
+        {name: "蔥花雞肉 (1條)", price: 35},
+        {name: "蔥花雞肉 (2條)", price: 60},
+        {name: "煙燻培根 (1條)", price: 35},
+        {name: "煙燻培根 (2條)", price: 60},
+        {name: "香辣豬肉 (1條)", price: 35},
+        {name: "香辣豬肉 (2條)", price: 60},
+        {name: "香濃原味 (1條)", price: 35},
+        {name: "香濃原味 (2條)", price: 60},
+        {name: "奶油玉米 (1條)", price: 35},
+        {name: "奶油玉米 (2條)", price: 60},
+        {name: "深海鮪魚 (1條)", price: 35},
+        {name: "深海鮪魚 (2條)", price: 60},
+        {name: "鳳梨火腿 (1條)", price: 35},
+        {name: "鳳梨火腿 (2條)", price: 60},
+        {name: "龍蝦鮑魚 (1條)", price: 35},
+        {name: "龍蝦鮑魚 (3條)", price: 100}
+    ]
+},
+{ 
+    id: 46,
+    name: "鮮雞爽炸", 
+    cover: "https://i.meee.com.tw/BqqTwoy.jpg",
+    type: "炸物", 
+    lat: 25.006064, lng: 121.454487, 
+    menu: [
+        {name: "雞翅", price: 20},
+        {name: "雞腿", price: 45},
+        {name: "雞排", price: 50},
+        {name: "腿排", price: 45},
+        {name: "雞屁股", price: 25},
+        {name: "花枝丸 (1串)", price: 30},
+        {name: "花枝丸 (3串)", price: 100},
+        {name: "蛋蛋魚 (1隻)", price: 15},
+        {name: "蛋蛋魚 (7隻)", price: 100}
+    ]
+},
+{ 
+    id: 47,
+    name: "啾豆", 
+    cover: "https://i.meee.com.tw/Mo11Omq.jpg",
+    type: "飲料", 
+    lat: 25.006194, lng: 121.454517, 
+    menu: [
+        /* 奶茶與歐蕾系列 */
+        {name: "鮮奶茶/綠/青茶", price: 50},
+        {name: "燕麥奶紅/綠/青茶", price: 55},
+        {name: "桑葚鮮奶紅/綠/青茶", price: 60},
+        {name: "草莓鮮奶茶", price: 60},
+        {name: "草莓燕麥奶茶", price: 70},
+        {name: "甘蔗奶綠/青", price: 65},
+        {name: "芭樂奶綠/青", price: 65},
+        {name: "特濃可可", price: 50},
+        {name: "可可歐蕾", price: 60},
+        {name: "抹茶歐蕾", price: 60},
+        {name: "泰式奶茶", price: 50},
+
+        /* 純茶與果茶系列 */
+        {name: "阿薩姆紅茶", price: 30},
+        {name: "茉莉香綠茶", price: 30},
+        {name: "青烘焙青茶", price: 30},
+        {name: "冬瓜茶", price: 30},
+        {name: "芭樂綠/青", price: 55},
+        {name: "鮮檸檬紅/綠/青", price: 40},
+        {name: "白蜜桃紅/綠/青", price: 40},
+        {name: "鮮百香紅/綠/青", price: 40},
+        {name: "鮮檸檬冬瓜", price: 40},
+        {name: "葡萄柚紅/綠", price: 50},
+        {name: "甘蔗綠/青", price: 55},
+        {name: "甘蔗青檸/青柚", price: 60},
+
+        /* 養生與熱飲系列 */
+        {name: "薑母茶", price: 45},
+        {name: "藍莓美膚茶", price: 50},
+        {name: "舒壓安寧茶", price: 50},
+        {name: "纖體代謝茶", price: 50},
+        {name: "元氣養生茶", price: 50},
+        {name: "桂圓紅棗茶", price: 50},
+
+        /* 冰沙系列 */
+        {name: "綠豆冰沙", price: 50},
+        {name: "鮮奶綠豆沙", price: 60},
+        {name: "泰奶綠豆沙", price: 60},
+        {name: "燕麥奶綠豆沙", price: 65},
+        {name: "仲夏芒果冰沙", price: 60},
+
+        /* 備註選項 */
+        {name: "甜度：無糖/微糖/半糖/全糖", price: 0},
+        {name: "冰塊：去冰/微冰/少冰/正常", price: 0}
+    ]
+},
+{ 
+    id: 48,
+    name: "禾源海鮮燒烤", 
+    cover: "https://i.meee.com.tw/9lVghJF.jpg",
+    type: "燒烤/海鮮", 
+    lat: 25.006124, lng: 121.454643, 
+    menu: [
+        /* 海鮮系列 */
+        {name: "招牌鮮蚵", price: 150},
+        {name: "乾燒蛤蜊", price: 150},
+        {name: "脆甜小卷", price: 280},
+        {name: "原味風螺", price: 280},
+        {name: "生食級干貝 (3顆)", price: 180},
+        {name: "船凍大軟絲", price: 390},
+        {name: "鹽烤海吳郭", price: 290},
+        {name: "炙燒午仔魚", price: 300},
+        {name: "鹽烤泰國蝦 (半斤)", price: 370},
+        {name: "鹽烤泰國蝦 (一斤)", price: 680},
+        {name: "鹽烤白蝦", price: 200},
+        
+        /* 蔬菜系列 */
+        {name: "櫛瓜", price: 110},
+        {name: "玉米筍", price: 110},
+        {name: "茭白筍", price: 110}
+    ]
+},
+{ 
+    id: 49,
+    name: "新記手工煎餃", 
+    cover: "https://i.meee.com.tw/VigTkhl.jpg",
+    type: "小吃", 
+    lat: 25.006162, lng: 121.454592, 
+    menu: [
+        {name: "豬肉煎餃 (8顆)", price: 60},
+        {name: "豬肉煎餃 (14顆)", price: 100},
+        {name: "咖哩煎餃 (8顆)", price: 70},
+        {name: "咖哩煎餃 (15顆)", price: 120},
+        {name: "蝦仁煎餃 (8顆)", price: 75},
+        {name: "蝦仁煎餃 (15顆)", price: 140},
+        {name: "牛肉煎餃 (8顆)", price: 75},
+        {name: "牛肉煎餃 (15顆)", price: 140},
+        {name: "綜合煎餃 (6顆)", price: 65},
+        {name: "綜合煎餃 (14顆)", price: 100}
+    ]
+},
+{ 
+    id: 50,
+    name: "新記港式燒賣", 
+    cover: "https://i.meee.com.tw/VigTkhl.jpg",
+    type: "小吃/點心", 
+    lat: 25.006163, lng: 121.454593, 
+    menu: [
+        {name: "港式燒賣 (1顆)", price: 20},
+        {name: "港式燒賣 (6顆)", price: 100},
+        {name: "港式燒賣 (14顆)", price: 200}
+    ]
+},
+{ 
+    id: 51,
+    name: "韓式 有間餅", 
+    cover: "https://i.meee.com.tw/nWoxT54.jpg",
+    type: "小吃", 
+    lat: 25.006143, lng: 121.454637, 
+    menu: [
+        {name: "原味", price: 50},
+        {name: "泡菜", price: 70},
+        {name: "海鮮", price: 80},
+        {name: "綜合", price: 100}
+    ]
+},
+{ 
+    id: 52,
+    name: "北京羊肉串", 
+    cover: "https://i.meee.com.tw/VHqCx0j.jpg",
+    type: "燒烤/小吃", 
+    lat: 25.006058, lng: 121.454697, 
+    menu: [
+        {name: "雞肉串", price: 40},
+        {name: "雞屁屁串", price: 40},
+        {name: "豬肉串", price: 40},
+        {name: "羊肉串", price: 40},
+        {name: "牛肉串", price: 40}
+    ]
+},
+{ 
+    id: 53,
+    name: "美國黃金脆薯", 
+    cover: "https://i.meee.com.tw/GhBT0qy.jpg",
+    type: "炸物/點心", 
+    lat: 25.006016, lng: 121.454714, 
+    menu: [
+        {name: "甘梅粉 (小)", price: 60},
+        {name: "甘梅粉 (大)", price: 100},
+        {name: "芒果沙拉 (小)", price: 60},
+        {name: "芒果沙拉 (大)", price: 100},
+        {name: "日式海苔芥末 (小)", price: 60},
+        {name: "日式海苔芥末 (大)", price: 100},
+        {name: "香蒜椒鹽 (小)", price: 60},
+        {name: "香蒜椒鹽 (大)", price: 100},
+        {name: "番茄黃芥末 (小)", price: 60},
+        {name: "番茄黃芥末 (大)", price: 100},
+        {name: "檸檬椒鹽 (小)", price: 60},
+        {name: "檸檬椒鹽 (大)", price: 100},
+        {name: "泰式酸甜醬 (小)", price: 60},
+        {name: "泰式酸甜醬 (大)", price: 100},
+        {name: "海苔椒鹽 (小)", price: 60},
+        {name: "海苔椒鹽 (大)", price: 100},
+        {name: "千島沙拉醬 (小)", price: 60},
+        {name: "千島沙拉醬 (大)", price: 100},
+        {name: "番茄醬 (小)", price: 60},
+        {name: "番茄醬 (大)", price: 100},
+        {name: "招牌蜂蜜芥末 (小)", price: 60},
+        {name: "招牌蜂蜜芥末 (大)", price: 100},
+        {name: "和風沙拉 (小)", price: 60},
+        {name: "和風沙拉 (大)", price: 100}
+    ]
+},
+{ 
+    id: 54,
+    name: "橘太郎 爆漿雞蛋糕", 
+    cover: "https://i.meee.com.tw/ACD1ccl.jpg",
+    type: "點心", 
+    lat: 25.005988, lng: 121.454732, 
+    menu: [
+        {name: "動物造型雞蛋糕 (7個)", price: 55},
+        {name: "招牌爆漿奶油 (8個)", price: 65},
+        {name: "招牌爆漿奶油 (24個)", price: 180},
+        {name: "爆漿巧克力 (8個)", price: 75},
+        {name: "爆漿起司 (8個)", price: 75}
+    ]
+},
+{ 
+    id: 55,
+    name: "熊熊可麗餅", 
+    cover: "https://i.meee.com.tw/t631eOQ.jpg",
+    type: "點心/小吃", 
+    lat: 25.005979, lng: 121.454751, 
+    menu: [
+        /* 豪華與特色系列 */
+        {name: "熊熊總匯", price: 85},
+        {name: "龍蝦沙拉", price: 80},
+        {name: "蔗薰鴨賞", price: 80},
+        {name: "蜜汁燒肉", price: 75},
+        {name: "和風燒雞", price: 75},
+        {name: "麻糬", price: 75},
+        {name: "原味燻雞", price: 75},
+        {name: "勁辣燒雞", price: 75},
+
+        /* 經典鹹味與起司系列 */
+        {name: "奶油起司玉米", price: 70},
+        {name: "黃金火腿", price: 70},
+        {name: "胡椒牛肉", price: 70},
+        {name: "胡椒豬肉", price: 70},
+        {name: "黃金培根", price: 70},
+        {name: "黃金鮪魚", price: 70},
+        {name: "蟹肉海鮮肉鬆起司", price: 70},
+        {name: "生菜玉米", price: 60},
+        {name: "奶油起司", price: 60},
+        {name: "香蒜起司", price: 60},
+        {name: "黃金起司", price: 60},
+        {name: "蜂蜜起司", price: 60},
+        {name: "黑糖起司", price: 65},
+        {name: "起司", price: 60},
+
+        /* 甜味與果醬系列 */
+        {name: "草莓棉花糖", price: 65},
+        {name: "香蕉棉花糖", price: 65},
+        {name: "棉花糖 (20粒)", price: 60},
+        {name: "養生抹茶", price: 60},
+        {name: "香草可可棉花糖", price: 60},
+        {name: "乳酪醬棉花糖", price: 55},
+        {name: "香蕉巧克力", price: 70},
+        {name: "OREO巧克力", price: 70},
+        {name: "巧克力脆脆", price: 70},
+        {name: "黑芝麻/巧克力/草莓巧克力/藍山咖啡", price: 55},
+        {name: "奶油/花生/優格/藍莓/檸檬/草莓", price: 55},
+        {name: "奶酥/牛奶糖/白巧克力/椰奶巧克力", price: 55},
+        {name: "黑森林巧克力", price: 55},
+        {name: "煉乳", price: 60},
+        {name: "葡萄奶酥", price: 60},
+
+        /* 加料與備註 */
+        {name: "加棉花糖", price: 10},
+        {name: "起司加量", price: 10},
+        {name: "果醬加量", price: 15},
+        {name: "備註：鹹口味含起司、玉米、黑胡椒、沙拉、生菜", price: 0}
+    ]
+},
+{ 
+    id: 56,
+    name: "柳橙尬檸檬", 
+    cover: "https://i.meee.com.tw/pNDH1GU.jpg",
+    type: "飲料", 
+    lat: 25.005947, lng: 121.454830, 
+    menu: [
+        /* 原味系列 */
+        {name: "原味 (無檸檬 500cc)", price: 50},
+        {name: "原味 (無檸檬 700cc)", price: 70},
+        {name: "原味 (無檸檬 1000cc)", price: 90},
+
+        /* 半匙檸檬系列 */
+        {name: "半匙檸檬 (500cc)", price: 50},
+        {name: "半匙檸檬 (700cc)", price: 70},
+        {name: "半匙檸檬 (1000cc)", price: 90},
+
+        /* 一匙檸檬系列 */
+        {name: "一匙檸檬 (500cc)", price: 50},
+        {name: "一匙檸檬 (700cc)", price: 70},
+        {name: "一匙檸檬 (1000cc)", price: 90},
+
+        /* 特調系列 */
+        {name: "一匙檸檬+話梅 (500cc)", price: 50},
+        {name: "一匙檸檬+話梅 (700cc)", price: 70},
+        {name: "一匙檸檬+話梅 (1000cc)", price: 90}
+    ]
+},
+{ 
+    id: 57,
+    name: "丸輪關東煮", 
+    cover: "https://i.meee.com.tw/IaqKa3y.jpg",
+    type: "小吃/日式", 
+    lat: 25.005786, lng: 121.455271, 
+    menu: [
+        /* 關東煮/火鍋料 */
+        {name: "百葉豆腐", price: 15},
+        {name: "蒟蒻", price: 20},
+        {name: "黃金魚蛋", price: 20},
+        {name: "日本蟳味棒", price: 20},
+        {name: "貢丸 (2個)", price: 25},
+        {name: "秋蟹黃魚卵", price: 25},
+        {name: "鱈魚豆腐 (2個)", price: 25},
+        {name: "芝心起司丸", price: 25},
+        {name: "鱈魚燒 (2個)", price: 25},
+        {name: "米血糕", price: 25},
+        {name: "黑輪", price: 25},
+        {name: "金竹輪", price: 30},
+        {name: "龍蝦魚丸捲", price: 30},
+        {name: "鰭魚甜不辣", price: 30},
+        {name: "腐皮揚", price: 30},
+        {name: "魚卵福袋", price: 35},
+        {name: "三緣丸", price: 35},
+        {name: "玉子燒", price: 40},
+        {name: "鱈魚蔥餅", price: 45},
+        {name: "干貝花枝燒", price: 50},
+        {name: "苦瓜封", price: 55},
+        {name: "高麗菜捲", price: 65},
+        {name: "鐵板花枝排", price: 80},
+
+        /* 肉類與海鮮 */
+        {name: "牛肉", price: 50},
+        {name: "豚肉", price: 50},
+        {name: "元氣小卷", price: 100},
+        {name: "酒爭蛤蜊", price: 150},
+        {name: "清蒸鮮蝦", price: 150},
+
+        /* 蔬菜類 */
+        {name: "白蘿蔔/鮮香菇/金針菇/杏鮑菇", price: 35},
+        {name: "高麗菜/大陸妹/娃娃菜", price: 40},
+        {name: "青花菜/苦瓜/茭白筍", price: 40},
+
+        /* 炸物、主食與其他 */
+        {name: "炸山藥捲", price: 50},
+        {name: "炸牛蒡天婦羅", price: 85},
+        {name: "茶碗蒸", price: 40},
+        {name: "冬粉", price: 40},
+        {name: "烏龍麵", price: 40},
+        {name: "日式冷麵", price: 65}
+    ]
+},
+{ 
+    id: 58,
+    name: "重慶酸辣粉", 
+    cover: "https://i.meee.com.tw/LvVljE1.jpg",
+    type: "小吃/麵食", 
+    lat: 25.005805, lng: 121.455091, 
+    menu: [
+        {name: "紅油抄手", price: 70},
+        {name: "口水雞", price: 90},
+        {name: "乾酸辣粉 (紅薯粉條)", price: 135},
+        {name: "湯酸辣粉 (紅薯粉條)", price: 135},
+        /* 備註選項 */
+        {name: "換王子麵/拉麵", price: 0}
+    ]
+},
+{ 
+    id: 59,
+    name: "迷你紅豆餅", 
+    cover: "https://i.meee.com.tw/ebeBXmI.jpg",
+    type: "點心", 
+    lat: 25.005727, lng: 121.455271, 
+    menu: [
+        {name: "迷你紅豆餅 (任選三口味，共6顆)", price: 70},
+        /* 口味清單 */
+        {name: "可選口味：紅豆、奶油、芋頭", price: 0},
+        {name: "可選口味：奶油牛奶糖、奶油巧克力", price: 0},
+        {name: "可選口味：藍莓乳酪、草莓乳酪、鮪魚滋滋", price: 0}
+    ]
+},
+{ 
+    id: 60,
+    name: "夯夯夯碳烤玉米", 
+    cover: "https://i.meee.com.tw/iRcRZv4.jpg",
+    type: "燒烤/小吃", 
+    lat: 25.005659, lng: 121.455456, 
+    menu: [
+        {name: "碳烤玉米", price: 60}
+    ]
+},
+{ 
+    id: 61,
+    name: "胖達讚豆干", 
+    cover: "https://i.meee.com.tw/lGxOE7k.jpg",
+    type: "小吃/飲料", 
+    lat: 25.005713, lng: 121.455429, 
+    menu: [
+        {name: "蒜香豆干 (小)", price: 60},
+        {name: "蒜香豆干 (大)", price: 100},
+        {name: "泰式奶茶 (1瓶)", price: 55},
+        {name: "泰式奶茶 (2瓶)", price: 100}
+    ]
+},
+{ 
+    id: 62,
+    name: "巨無霸懷念潤餅卷", 
+    cover: "https://i.meee.com.tw/e1mjn4V.jpg",
+    type: "小吃", 
+    lat: 25.005720, lng: 121.455376, 
+    menu: [
+        {name: "潤餅卷", price: 70},
+        {name: "花生多", price: 5},
+        {name: "肉鬆多", price: 5}
+    ]
+},
+{ 
+    id: 63,
+    name: "炸大蔬", 
+    cover: "https://i.meee.com.tw/vlWGaAB.jpg",
+    type: "炸物/蔬食", 
+    lat: 25.005810, lng: 121.455349, 
+    menu: [
+        /* 蔬菜類 */
+        {name: "花椰菜", price: 40},
+        {name: "四季豆", price: 40},
+        {name: "玉米筍", price: 40},
+        {name: "櫛瓜", price: 45},
+        {name: "茄子", price: 45},
+        {name: "南瓜", price: 45},
+        {name: "綜合蔬菜", price: 110},
+
+        /* 菇類 */
+        {name: "豆乳杏鮑菇", price: 60},
+        {name: "猴頭菇", price: 70},
+        {name: "金針菇", price: 50},
+        {name: "纖菇酥排", price: 50},
+        {name: "綜合菇", price: 130},
+
+        /* 其他炸物 */
+        {name: "炸海苔", price: 50},
+        {name: "牛蒡甜不辣", price: 50},
+        {name: "起司薯球", price: 50},
+        {name: "帶皮薯條", price: 50},
+        {name: "酥皮豆包", price: 30}
+    ]
+},
+{ 
+    id: 64,
+    name: "好了啦 紅茶冰", 
+    cover: "https://i.meee.com.tw/QyoBd0S.jpg",
+    type: "飲料", 
+    lat: 25.006041, lng: 121.455775, 
+    menu: [
+        /* 黑豆奶與桂圓系列 */
+        {name: "黑豆奶(紅茶/綠茶/深焙)", price: 45},
+        {name: "黑豆奶(鮮奶/豆漿)", price: 55},
+        {name: "桂圓(紅茶/綠茶/薑母/純茶)", price: 40},
+        {name: "桂圓(鮮奶茶/豆漿)", price: 50},
+
+        /* 杏仁與薑母系列 */
+        {name: "杏仁醇豆漿", price: 60},
+        {name: "杏仁鳳梨鮮奶茶", price: 55},
+        {name: "古味杏仁茶 / 杏仁可可", price: 40},
+        {name: "薑母(鮮奶茶/豆漿/可可)", price: 50},
+        {name: "黑糖薑母茶", price: 40},
+
+        /* 可可、鳳梨與醋飲系列 */
+        {name: "可可(鮮奶/豆漿)", price: 50},
+        {name: "熱可可", price: 40},
+        {name: "鳳梨風味鮮奶茶", price: 50},
+        {name: "鳳梨風味茶", price: 40},
+        {name: "醋飲系列(桑葚/荔枝) - 純飲或配紅、冬、楊", price: 55},
+
+        /* 豆漿、鮮奶、多多與調味茶 */
+        {name: "豆漿系列(紅/仙草/冬瓜)", price: 55},
+        {name: "鮮奶系列(紅/綠/仙草/冬瓜)", price: 55},
+        {name: "多多系列(紅/綠/冬/楊桃)", price: 55},
+        {name: "百香/檸檬風味(紅/綠/洛神/楊/冬)", price: 55},
+
+        /* 特色冰茶(分容量) */
+        {name: "鳳梨風味(冰茶/紅/綠/冬) (700cc)", price: 50},
+        {name: "鳳梨風味(冰茶/紅/綠/冬) (1000cc)", price: 55},
+
+        /* 經典古早味與冬瓜 */
+        {name: "脆梅系列(紅/綠/冬/洛/楊)", price: 35},
+        {name: "古早味紅/楊桃/仙草/洛神/綠/麥茶", price: 35},
+        {name: "冬瓜系列(紅/綠/仙/洛/楊/純冬瓜)", price: 35},
+
+        /* 麥香系列 */
+        {name: "麥茶", price: 25},
+        {name: "麥香(紅/綠/冬)", price: 30},
+        {name: "麥香(奶茶/豆漿/百香/鳳梨/桑葚/荔枝)", price: 45},
+
+        /* 其他 */
+        {name: "加購塑膠袋", price: 1}
+    ]
+},
+{ 
+    id: 65,
+    name: "양념치킨 韓式熱狗 韓式炸雞", 
+    cover: "https://i.meee.com.tw/WpFPDNv.jpg",
+    type: "韓式小吃/炸雞", 
+    lat: 25.005723, lng: 121.455590, 
+    menu: [
+        /* 熱狗系列 */
+        {name: "長腳章魚熱狗", price: 80},
+        {name: "起司熱狗", price: 70},
+        {name: "莫拉瑞起司熱狗", price: 70},
+        {name: "德式香腸熱狗", price: 60},
+        {name: "外皮換薯條", price: 10},
+        {name: "外皮換玉米脆片", price: 5},
+        {name: "雪花起司粉", price: 10},
+        {name: "醬料(番茄/黃芥末/蜂蜜芥末/泰式/凱撒/洋釀) 任選二", price: 0},
+
+        /* 炸雞系列 */
+        {name: "明太子炸雞/年糕 (小/大)", price: "120/170"},
+        {name: "青蔥醬炸雞/年糕 (小/大)", price: "120/170"},
+        {name: "經典蔥釀炸雞/年糕 (小/大)", price: "120/170"},
+        {name: "辣味釀炸雞/年糕 (小/大)", price: "120/170"},
+        {name: "蜂蜜奶油炸雞/地瓜條 (小/大)", price: "110/160"},
+        {name: "雪花起司炸雞/薯條 (小/大)", price: "110/160"},
+        {name: "香蒜椒鹽炸雞/脆薯 (小/大)", price: "110/160"},
+        {name: "加購炙燒起司", price: 30},
+
+        /* 點心系列 */
+        {name: "洋釀炸年糕", price: 60},
+        {name: "雪花起司薯條", price: 60},
+        {name: "蜂蜜奶油地瓜薯條", price: 60}
+    ]
+},
+{ 
+    id: 66,
+    name: "糖炒栗子", 
+    cover: "https://i.meee.com.tw/MUAb1v0.jpg",
+    type: "小吃/點心", 
+    lat: 25.005714, lng: 121.455598, 
+    menu: [
+        {name: "糖炒栗子 (小)", price: 50},
+        {name: "糖炒栗子 (大)", price: 100}
+    ]
+},
+{ 
+    id: 67,
+    name: "小米甜甜圈", 
+    cover: "https://i.meee.com.tw/DZi29C9.jpg",
+    type: "點心", 
+    lat: 25.008199, lng: 121.453340, 
+    menu: [
+        {name: "原味 (1個)", price: 35},
+        {name: "原味 (3個)", price: 100},
+        {name: "奶酥 (1個)", price: 35},
+        {name: "奶酥 (3個)", price: 100},
+        {name: "巧克力 (1個)", price: 35},
+        {name: "巧克力 (3個)", price: 100}
+    ]
+},
+{ 
+    id: 68,
+    name: "口酥臭豆腐", 
+    cover: "https://i.meee.com.tw/qVJTik6.jpg",
+    type: "小吃", 
+    lat: 25.008134, lng: 121.453324, 
+    menu: [
+        {name: "口酥臭豆腐 (小份)", price: 50},
+        {name: "口酥臭豆腐 (大份)", price: 100}
+    ]
+},
+{ 
+    id: 69,
+    name: "北海鱈花枝 札幌鱈魚料理", 
+    cover: "https://i.meee.com.tw/eKtyPcd.jpg",
+    type: "小吃", 
+    lat: 25.008103, lng: 121.453415, 
+    menu: [
+        {name: "鮮貝鱈蝦球 (小/中/大)", price: "100/160/240"},
+        {name: "札幌墨魚燒 (小/大/特大)", price: "70/130/180"},
+        {name: "北海鱈花枝 (小/大/特大)", price: "80/150/200"},
+        {name: "牛蒡鱈魚燒 (小/大)", price: "60/100"},
+        {name: "雙拼 (鱈花枝+墨魚燒) (小/大/特大)", price: "100/150/200"},
+        /* 口味選項 */
+        {name: "沙拉系列：原味、芥末、蜂蜜", price: 0},
+        {name: "椒鹽系列：星廚(不辣)、黯然(微辣)、青花(辣)", price: 0}
+    ]
+},
+{ 
+    id: 70,
+    name: "白糖粿", 
+    cover: "https://i.meee.com.tw/Tu6eZ5f.jpg",
+    type: "點心", 
+    lat: 25.008082, lng: 121.453523, 
+    menu: [
+        {name: "白糖粿 (6個，口味任選3種)", price: 100},
+        /* 口味清單 */
+        {name: "可選口味：肉桂、抹茶、巧克力、花生、草莓", price: 0},
+        {name: "可選口味：糖霜、芋頭香、里糖、麵茶、黑芝麻", price: 0}
+    ]
+},
+{ 
+    id: 71,
+    name: "森 冠軍懶人蝦", 
+    cover: "https://i.meee.com.tw/fHY2gcG.jpg", 
+    type: "海鮮/燒烤", 
+    lat: 25.008025, lng: 121.453551, 
+    menu: [
+        /* 蝦料理系列 */
+        {name: "個人餐 (4隻)", price: 100},
+        {name: "豪華餐 (9隻)", price: 200},
+        {name: "超值餐 (15隻)", price: 300},
+        
+        /* 其他單品 */
+        {name: "帝王蟹肉棒 (2隻)", price: 150},
+
+        /* 口味與醬料 */
+        {name: "調味：經典原味、天香辣味", price: 0},
+        {name: "醬料：蜂蜜芥末、明太子沙拉、辣味、原味椒鹽", price: 0}
+    ]
+},
+{ 
+    id: 72,
+    name: "冰糖銀耳燉甘露梨", 
+    cover: "https://i.meee.com.tw/f1KxQ06.jpg", 
+    type: "甜品/養生", 
+    lat: 25.007974, lng: 121.453612, 
+    menu: [
+        {name: "冰糖銀耳燉甘露梨", price: 80}
+    ]
+},
+{ 
+    id: 73,
+    name: "厚切牛 炙燒骰子牛", 
+    cover: "https://i.meee.com.tw/X0QpGc8.jpg", 
+    type: "小吃/燒烤", 
+    lat: 25.007968, lng: 121.453621, 
+    menu: [
+        /* 份量選擇 */
+        {name: "骰子牛 (小份)", price: 200},
+        {name: "骰子牛 (大份)", price: 300},
+        {name: "骰子牛 (全家餐)", price: 400},
+        {name: "骰子牛 (滿漢餐)", price: 500},
+        {name: "骰子牛 (派對餐)", price: 600},
+
+        /* 口味選項 */
+        {name: "口味：義大利香料、辣味、研磨黑胡椒", price: 0},
+        {name: "口味：新疆孜然、日式照燒醬、玫瑰礦鹽", price: 0}
+    ]
+},
+{ 
+    id: 74,
+    name: "甘蔗牛奶大王", 
+    cover: "https://i.meee.com.tw/v1ANO9Q.jpg",  
+    type: "飲料", 
+    lat: 25.006311, lng: 121.454257, 
+    menu: [
+        /* 基本飲品系列 */
+        {name: "金吉檸檬/檸檬冰/椰子乳/楊桃汁 (小/中/大)", price: "30/40/50"},
+        {name: "檸檬+甘蔗汁+牛奶 (小/中/大)", price: "30/40/50"},
+
+        /* 小麥草與甘蔗系列 */
+        {name: "小麥草/甘蔗汁 (小/中/大)", price: "40/50/60"},
+
+        /* 加料區 */
+        {name: "加牛奶", price: 10},
+        {name: "加檸檬", price: 15}
+    ]
+},
+{ 
+    id: 75,
+    name: "麻糬豆花", 
+    cover: "https://i.meee.com.tw/P7Vge8h.jpg",  
+    type: "甜品", 
+    lat: 25.005983, lng: 121.454289, 
+    menu: [
+        /* 主餐系列 */
+        {name: "麻糬來亂 (冷/熱)", price: 60},
+        {name: "豆花界的暖男 (熱)", price: 60},
+        {name: "雙倍豆力 (冷)", price: 60},
+        {name: "桂圓米糕粥", price: 70},
+        {name: "超軟Q雙享", price: 80},
+
+        /* 加料服務 */
+        {name: "任選 2 種配料", price: 10},
+        {name: "任選湯底", price: 20}
+    ]
+},
+{ 
+    id: 76,
+    name: "赤肉胡椒餅",
+    cover: "https://i.meee.com.tw/5GUWW5n.jpg",  
+    type: "小吃/點心", 
+    lat: 25.005968, lng: 121.454308, 
+    menu: [
+        {name: "胡椒餅", price: 65},
+        {name: "小蔥餅 (1份4個，只有蔥)", price: 65}
+    ]
+},
+{ 
+    id: 77,
+    name: "日式章魚小丸子", 
+    cover: "https://i.meee.com.tw/ZSgmq7Z.jpg", 
+    type: "小吃", 
+    lat: 25.006260, lng: 121.454332, 
+    menu: [
+        {name: "章魚小丸子 (每盒)", price: 60},
+        /* 口味選項 */
+        {name: "可選口味：原味、辣味、芥末、海苔、黑胡椒", price: 0}
+    ]
+},
+{ 
+    id: 78,
+    name: "無骨雞塊", 
+    cover: "https://i.meee.com.tw/Hsbj7AJ.jpg", 
+    type: "炸物/小吃", 
+    lat: 25.006251, lng: 121.454346, 
+    menu: [
+        {name: "無骨雞塊 (小份)", price: 60},
+        {name: "無骨雞塊 (大份)", price: 120}
+    ]
+},
+{ 
+    id: 79,
+    name: "阿蔡糖葫蘆", 
+    cover: "https://i.meee.com.tw/4AsfigJ.jpg", 
+    type: "點心", 
+    lat: 25.006220, lng: 121.454395, 
+    menu: [
+        {name: "橘子", price: 40},
+        {name: "鳥梨 / 蕃茄", price: 50},
+        {name: "蕃茄蜜餞 / 巨峰葡萄 / 草莓(小)", price: 60},
+        {name: "麝香葡萄 / 綜合水果", price: 60},
+        {name: "橘子草莓", price: 80},
+        {name: "草莓(大) / 麝香葡萄+草莓(大)", price: 100}
+    ]
+},
+{ 
+    id: 80,
+    name: "熔岩古巴三明治・安格斯熟成牛排", 
+    cover: "https://i.meee.com.tw/mWcDYyg.jpg", 
+    type: "異國料理/三明治", 
+    lat: 25.006206, lng: 121.454404, 
+    menu: [
+        /* A區：主食肉類 */
+        {name: "爆量豬（肉片）", price: 200},
+        {name: "爆量牛（肉片）", price: 220},
+        {name: "無骨大雞腿", price: 220},
+        {name: "黑胡椒豬排", price: 230},
+        {name: "韓式辣豬排", price: 250},
+        {name: "韓式豬五花", price: 250},
+        {name: "夜市牛排", price: 270},
+        {name: "安格斯牛排", price: 300},
+
+        /* B區：堡類形式 */
+        {name: "髒手指古巴三明治（火腿-培根-豬肉）", price: 0},
+        {name: "脆皮法式潛艇堡（新鮮生菜-韓式泡菜）", price: 0},
+
+        /* C區：熔岩起司醬 */
+        {name: "不辣起司", price: 0},
+        {name: "辣起司（墨西哥辣椒）", price: 0},
+        {name: "綜合起司（1+2）", price: 0},
+
+        /* 每日限量 */
+        {name: "爆漿雞腿捲 (3支)", price: 100},
+        {name: "獨家紅鹿潛艇堡", price: 150},
+        {name: "爆汁德腸潛艇堡", price: 150},
+
+        /* 期間限定 */
+        {name: "生食級鮭魚卵", price: 80},
+        {name: "生食級干貝", price: 100},
+
+        /* 期間限量品 */
+        {name: "鮮牛舌", price: 350},
+        {name: "牛舌潛艇堡", price: 420}
+    ]
+},
+{ 
+    id: 81,
+    name: "香港廟街 牛雜王", 
+    cover: "https://i.meee.com.tw/FIcG0NZ.jpg", 
+    type: "小吃", 
+    lat: 25.006248, lng: 121.454338, 
+    menu: [
+        /* 牛雜系列與加購 */
+        {name: "牛雜 (1份)", price: 170},
+        {name: "加購 牛肉丸", price: 30},
+        {name: "加購 鱈魚條", price: 30},
+        {name: "加購 王子麵", price: 30},
+        {name: "加購 法國麵包", price: 30},
+        {name: "加購 鮮牛舌", price: 50},
+        {name: "加購 牛轉大腸", price: 50},
+
+        /* 每日限量 */
+        {name: "低脂牛肋排", price: 350},
+        {name: "黃金牛尾", price: 300},
+
+        /* 湯類與麵食 */
+        {name: "蚵仔湯", price: 120},
+        {name: "蛤仔湯", price: 120},
+        {name: "羊肉麵", price: 120},
+
+        /* 熱炒系列 */
+        {name: "炒螺肉", price: 120},
+        {name: "炒羊肉", price: 150},
+        {name: "炒雪螺", price: 150},
+        {name: "炒牛肉", price: 150},
+        {name: "炒花枝", price: 200},
+        {name: "炒鴨腸", price: 200},
+        {name: "炒劍筍", price: 200},
+        {name: "鹹酥蝦", price: 200},
+        {name: "炒蛤仔", price: 220},
+        {name: "豆鼓蚵", price: 220}
+    ]
+},
+{ 
+    id: 82,
+    name: "好吸",
+    cover: "https://i.meee.com.tw/ryQMEVs.jpg", 
+    type: "飲料", 
+    lat: 25.006104, lng: 121.454477, 
+    menu: [
+        /* 冰沙與現打果汁 */
+        {name: "養樂多冰沙 (L)", price: 60},
+        {name: "西瓜汁 (L)", price: 50},
+        {name: "西瓜牛奶 (L)", price: 60},
+        {name: "木瓜牛奶 (L)", price: 70},
+        {name: "芒果牛奶 (M)", price: 75},
+        {name: "芒果牛奶 (L)", price: 90},
+        {name: "芒果冰沙 (M)", price: 70},
+        {name: "芒果冰沙 (L)", price: 85},
+
+        /* 拿鐵與鮮奶系列 */
+        {name: "靜岡抹茶拿鐵 (M)", price: 65},
+        {name: "靜岡抹茶拿鐵 (L)", price: 85},
+        {name: "鮮奶紅/綠/烏/冬", price: 60},
+        {name: "黑糖鮮奶 (M)", price: 65},
+        {name: "黑糖鮮奶 (L)", price: 85},
+        {name: "黑糖珍珠鮮奶 (M)", price: 55},
+        {name: "黑糖珍珠鮮奶 (L)", price: 75},
+        {name: "仙草凍鮮奶", price: 60},
+
+        /* 奶蓋系列 */
+        {name: "奶蓋紅/綠/烏/冬", price: 60},
+
+        /* 茶飲與原味茶 */
+        {name: "冬瓜紅/綠/烏", price: 35},
+        {name: "絲滑奶茶", price: 60},
+        {name: "多多綠茶", price: 45},
+        {name: "烏龍綠茶", price: 35},
+        {name: "油切綠茶", price: 35},
+        {name: "黑豆水", price: 35},
+        {name: "冬瓜茶", price: 30},
+        {name: "高山茶王", price: 40},
+        {name: "茉莉綠茶", price: 30},
+        {name: "古早紅茶", price: 30},
+        {name: "熟成紅茶", price: 30},
+
+        /* 果茶與調飲系列 */
+        {name: "蜜桃多多", price: 70},
+        {name: "蜜桃紅烏果粒茶", price: 55},
+        {name: "多多檸檬", price: 70},
+        {name: "玫瑰檸檬", price: 60},
+        {name: "蜂蜜檸檬", price: 60},
+        {name: "鮮桔百香紅/綠/烏", price: 60},
+        {name: "鮮桔檸檬紅/綠/烏", price: 60},
+        {name: "凍榨紅/綠/烏/冬", price: 60},
+
+        /* 配料與口感系列 */
+        {name: "粉粿凍檸紅/綠/烏/冬", price: 70},
+        {name: "粉粿鮮奶紅/綠/烏/冬", price: 70},
+        {name: "百香雙Q綠", price: 60},
+        {name: "珍椰茶王", price: 45},
+        {name: "冬瓜檸檬凍飲", price: 65},
+        {name: "雙Q絲滑奶茶 (或鮮奶茶)", price: 65},
+        {name: "粉粿絲滑奶茶 (或鮮奶茶)", price: 70},
+        {name: "珍珠絲滑奶茶 (或鮮奶茶)", price: 65},
+        {name: "龜苓凍絲滑奶茶 (或鮮奶茶)", price: 65}
+    ]
+},
+{ 
+    id: 83,
+    name: "隊長芭樂", 
+    cover: "https://i.meee.com.tw/iHlnfx8.jpg",
+    type: "水果/點心", 
+    lat: 25.006084, lng: 121.454501, 
+    menu: [
+        {name: "甘草芭樂 (小份)", price: 50},
+        {name: "甘草芭樂 (大份)", price: 100}
+    ]
+},
+{ 
+    id: 84,
+    name: "樂華 營養三明治", 
+    cover: "https://i.meee.com.tw/kHnQWQk.jpg",
+    type: "小吃", 
+    lat: 25.006069, lng: 121.454510, 
+    menu: [
+        {name: "招牌原味 (滷蛋、番茄、小黃瓜、火腿、美乃滋)", price: 65},
+        {name: "招牌素食 (滷蛋、番茄、小黃瓜、美生菜、玉米、美乃滋)", price: 65},
+        {name: "鮪魚玉米 (鮪魚、洋蔥、玉米、美乃滋、美生菜、黑胡椒)", price: 65},
+        {name: "香燻雞肉 (特製香燻雞肉、美生菜、美乃滋、黑胡椒)", price: 65},
+        {name: "泰式椒麻雞 [辣] (手工醃製椒麻雞、美生菜、酸辣泰式醬)", price: 65},
+        {name: "龍蝦上船 (龍蝦沙拉、蟹肉棒、美生菜、玉米、小黃瓜)", price: 70}
+    ]
+},
+{ 
+    id: 85,
+    name: "老廟口", 
+    cover: "https://i.meee.com.tw/9Om2AgK.jpg",
+    type: "小吃", 
+    lat: 25.006044, lng: 121.454569, 
+    menu: [
+        {name: "金針菇", price: 20},
+        {name: "牛蔥", price: 20},
+        {name: "豬蔥", price: 20},
+        {name: "吐司起司", price: 20},
+        {name: "培根皎白筍", price: 20}
+    ]
+},
+{ 
+    id: 86,
+    name: "鳥蛋 蝦球", 
+    cover: "https://i.meee.com.tw/JRVkahY.jpg",
+    type: "小吃", 
+    lat: 25.006029, lng: 121.454598, 
+    menu: [
+        {name: "鳥蛋蝦球 (8個)", price: 65},
+        {name: "烤鳥蛋 (一串)", price: 30},
+        {name: "烤鳥蛋 (4串)", price: 110},
+        {name: "焗烤起司鳥蛋", price: 55}
+    ]
+},
+{ 
+    id: 87,
+    name: "小林家 雪藏銅鑼燒", 
+    cover: "https://i.meee.com.tw/gO5F0kC.jpg",
+    type: "甜點/點心", 
+    lat: 25.006017, lng: 121.454667, 
+    menu: [
+        {name: "雪藏銅鑼燒 (小盒 6入)", price: 70},
+        {name: "雪藏銅鑼燒 (大盒 12入)", price: 130},
+        /* 口味選項 */
+        {name: "口味：巧克力、花生", price: 0}
+    ]
+},
+{ 
+    id: 88,
+    name: "沏茶吧", 
+    cover: "https://i.meee.com.tw/nAjkBi6.jpg",
+    type: "飲料", 
+    lat: 25.006043, lng: 121.454584, 
+    menu: [
+        /* 原味茶與風味茶系列 */
+        {name: "伯爵紅/綠茶 (中)", price: 30},
+        {name: "伯爵紅/綠茶 (大)", price: 35},
+        {name: "茉香綠茶 (中)", price: 30},
+        {name: "茉香綠茶 (大)", price: 35},
+        {name: "烏龍綠茶 (中)", price: 30},
+        {name: "烏龍綠茶 (大)", price: 35},
+        {name: "炭焙烏龍茶 (中)", price: 30},
+        {name: "炭焙烏龍茶 (大)", price: 35},
+        {name: "古早味紅茶 (中)", price: 30},
+        {name: "古早味紅茶 (大)", price: 35},
+        {name: "高山青茶 (中)", price: 35},
+        {name: "高山青茶 (大)", price: 40},
+        {name: "珍珠紅/綠茶 (中)", price: 35},
+        {name: "珍珠紅/綠茶 (大)", price: 40},
+        {name: "粉條紅/綠茶 (中)", price: 35},
+        {name: "粉條紅/綠茶 (大)", price: 40},
+        {name: "椰果紅/綠茶 (中)", price: 40},
+        {name: "椰果紅/綠茶 (大)", price: 45},
+        {name: "檸檬紅/綠茶 (中)", price: 40},
+        {name: "檸檬紅/綠茶 (大)", price: 50},
+        {name: "梅子紅/綠茶 (中)", price: 40},
+        {name: "梅子紅/綠茶 (大)", price: 50},
+        {name: "蜂蜜紅/綠茶 (中)", price: 40},
+        {name: "蜂蜜紅/綠茶 (大)", price: 50},
+        {name: "多多紅/綠茶 (中)", price: 40},
+        {name: "多多紅/綠茶 (大)", price: 50},
+        {name: "草莓紅/綠茶 (中)", price: 40},
+        {name: "草莓紅/綠茶 (大)", price: 50},
+        {name: "蘋果紅/綠茶 (中)", price: 40},
+        {name: "蘋果紅/綠茶 (大)", price: 50},
+        {name: "水蜜桃紅/綠茶 (中)", price: 40},
+        {name: "水蜜桃紅/綠茶 (大)", price: 50},
+        {name: "薄荷紅/綠茶 (中)", price: 40},
+        {name: "薄荷紅/綠茶 (大)", price: 50},
+        {name: "石榴紅/綠茶 (中)", price: 40},
+        {name: "石榴紅/綠茶 (大)", price: 50},
+        {name: "百香紅/綠茶 (中)", price: 40},
+        {name: "百香紅/綠茶 (大)", price: 50},
+        {name: "鳳梨紅/綠茶 (中)", price: 40},
+        {name: "鳳梨紅/綠茶 (大)", price: 50},
+        {name: "柳橙紅/綠茶 (中)", price: 40},
+        {name: "柳橙紅/綠茶 (大)", price: 50},
+        {name: "葡萄柚綠茶 (中)", price: 40},
+        {name: "葡萄柚綠茶 (大)", price: 50},
+        {name: "豆漿紅茶 (中)", price: 40},
+        {name: "豆漿紅茶 (大)", price: 50},
+
+        /* 奶香系列 */
+        {name: "伯爵奶茶 (中)", price: 40},
+        {name: "伯爵奶茶 (大)", price: 50},
+        {name: "茉香奶茶 (中)", price: 45},
+        {name: "茉香奶茶 (大)", price: 55},
+        {name: "烏龍奶茶 (中)", price: 45},
+        {name: "烏龍奶茶 (大)", price: 55},
+        {name: "珍珠奶茶 (中)", price: 45},
+        {name: "珍珠奶茶 (大)", price: 55},
+        {name: "點子奶茶 (中)", price: 45},
+        {name: "點子奶茶 (大)", price: 55},
+        {name: "仙草凍奶茶 (中)", price: 45},
+        {name: "仙草凍奶茶 (大)", price: 55},
+        {name: "布丁奶茶 (中)", price: 45},
+        {name: "布丁奶茶 (大)", price: 55},
+        {name: "粉條奶茶 (中)", price: 45},
+        {name: "粉條奶茶 (大)", price: 55},
+        {name: "椰果奶茶 (中)", price: 50},
+        {name: "椰果奶茶 (大)", price: 60},
+        {name: "草莓奶茶 (中)", price: 55},
+        {name: "草莓奶茶 (大)", price: 60},
+        {name: "蘋果奶茶 (中)", price: 55},
+        {name: "蘋果奶茶 (大)", price: 65},
+        {name: "蜂蜜奶茶 (中)", price: 55},
+        {name: "蜂蜜奶茶 (大)", price: 65},
+        {name: "薄荷奶茶 (中)", price: 55},
+        {name: "薄荷奶茶 (大)", price: 65},
+        {name: "杏仁奶茶 (中)", price: 55},
+        {name: "杏仁奶茶 (大)", price: 65},
+        {name: "胚芽奶茶 (中)", price: 55},
+        {name: "胚芽奶茶 (大)", price: 65},
+        {name: "鴛鴦奶茶 (中)", price: 55},
+        {name: "鴛鴦奶茶 (大)", price: 65},
+        {name: "桂圓奶茶 (中)", price: 55},
+        {name: "桂圓奶茶 (大)", price: 65},
+        {name: "焦糖奶茶 (中)", price: 55},
+        {name: "焦糖奶茶 (大)", price: 65},
+        {name: "榛果奶茶 (中)", price: 55},
+        {name: "榛果奶茶 (大)", price: 65},
+        {name: "香草奶茶 (中)", price: 55},
+        {name: "香草奶茶 (大)", price: 65},
+        {name: "奶茶三兄弟 (中)", price: 55},
+        {name: "奶茶三兄弟 (大)", price: 65},
+
+        /* 特調系列 */
+        {name: "冬瓜茶 (中)", price: 30},
+        {name: "冬瓜茶 (大)", price: 35},
+        {name: "冬瓜珍珠 (中)", price: 35},
+        {name: "冬瓜珍珠 (大)", price: 40},
+        {name: "冬瓜粉條 (中)", price: 35},
+        {name: "冬瓜粉條 (大)", price: 40},
+        {name: "冬瓜檸檬 (中)", price: 40},
+        {name: "冬瓜檸檬 (大)", price: 50},
+        {name: "蜂蜜冰茶 (中)", price: 40},
+        {name: "蜂蜜冰茶 (大)", price: 50},
+        {name: "珍珠蜜冰茶 (中)", price: 45},
+        {name: "珍珠蜜冰茶 (大)", price: 55},
+        {name: "檸檬多多 (中)", price: 50},
+        {name: "檸檬多多 (大)", price: 60},
+        {name: "金桔檸檬 (中)", price: 50},
+        {name: "金桔檸檬 (大)", price: 60},
+        {name: "蜂蜜檸檬 (中)", price: 50},
+        {name: "蜂蜜檸檬 (大)", price: 60},
+        {name: "蜂蜜蘆薈 (中)", price: 55},
+        {name: "蜂蜜蘆薈 (大)", price: 70},
+        {name: "蜂蜜檸檬蘆薈 (中)", price: 60},
+        {name: "蜂蜜檸檬蘆薈 (大)", price: 75},
+        {name: "桂圓茶 (中)", price: 55},
+        {name: "桂圓茶 (大)", price: 70},
+        {name: "桂圓紅棗茶 (中)", price: 60},
+        {name: "桂圓紅棗茶 (大)", price: 75},
+        {name: "韓國柚子茶 (中)", price: 60},
+        {name: "韓國柚子茶 (大)", price: 75},
+        {name: "阿華田 (中)", price: 60},
+        {name: "阿華田 (大)", price: 75},
+        {name: "焦糖阿華田 (中)", price: 70},
+        {name: "焦糖阿華田 (大)", price: 85},
+        {name: "榛果阿華田 (中)", price: 70},
+        {name: "榛果阿華田 (大)", price: 85},
+        {name: "香草阿華田 (中)", price: 70},
+        {name: "香草阿華田 (大)", price: 85},
+        {name: "鮮奶阿華田 (中)", price: 70},
+        {name: "鮮奶阿華田 (大)", price: 85},
+
+        /* 冰鎮系列 */
+        {name: "冰茶 (中)", price: 35},
+        {name: "冰茶 (大)", price: 40},
+        {name: "梅子冰茶 (中)", price: 40},
+        {name: "梅子冰茶 (大)", price: 50},
+        {name: "荔枝玉露 (中)", price: 40},
+        {name: "荔枝玉露 (大)", price: 50},
+        {name: "山粉圓 (中)", price: 40},
+        {name: "山粉圓 (大)", price: 50},
+        {name: "檸檬山粉圓 (中)", price: 45},
+        {name: "檸檬山粉圓 (大)", price: 55},
+        {name: "梅子山粉圓 (中)", price: 45},
+        {name: "梅子山粉圓 (大)", price: 55},
+        {name: "檸檬愛玉 (中)", price: 45},
+        {name: "檸檬愛玉 (大)", price: 55},
+        {name: "仙草冰 (中)", price: 40},
+        {name: "仙草冰 (大)", price: 50},
+        {name: "仙草干茶 (中)", price: 40},
+        {name: "仙草干茶 (大)", price: 50},
+        {name: "仙草凍干茶 (中)", price: 45},
+        {name: "仙草凍干茶 (大)", price: 55},
+
+        /* 鮮奶系列 */
+        {name: "冬瓜鮮奶 (中)", price: 50},
+        {name: "冬瓜鮮奶 (大)", price: 65},
+        {name: "紅茶鮮奶 (中)", price: 50},
+        {name: "紅茶鮮奶 (大)", price: 65},
+        {name: "綠茶鮮奶 (中)", price: 50},
+        {name: "綠茶鮮奶 (大)", price: 65},
+        {name: "烏龍鮮奶 (中)", price: 50},
+        {name: "烏龍鮮奶 (大)", price: 65},
+        {name: "古早味鮮奶 (中)", price: 50},
+        {name: "古早味鮮奶 (大)", price: 65},
+        {name: "焦糖珍珠鮮奶 (中)", price: 70},
+        {name: "焦糖珍珠鮮奶 (大)", price: 95},
+        {name: "仙草凍鮮奶 (中)", price: 70},
+        {name: "仙草凍鮮奶 (大)", price: 95},
+
+        /* 氣泡系列 */
+        {name: "可樂/雪碧 (中)", price: 35},
+        {name: "可樂/雪碧 (大)", price: 45},
+        {name: "梅子可樂/雪碧 (中)", price: 45},
+        {name: "梅子可樂/雪碧 (大)", price: 55},
+        {name: "蘋果雪碧 (中)", price: 45},
+        {name: "蘋果雪碧 (大)", price: 55},
+        {name: "檸檬雪碧 (中)", price: 45},
+        {name: "檸檬雪碧 (大)", price: 55},
+        {name: "百香雪碧 (中)", price: 45},
+        {name: "百香雪碧 (大)", price: 55},
+        {name: "水蜜桃雪碧 (中)", price: 45},
+        {name: "水蜜桃雪碧 (大)", price: 55},
+        {name: "薄荷雪碧 (中)", price: 45},
+        {name: "薄荷雪碧 (大)", price: 55},
+
+        /* 果汁與冰沙系列 */
+        {name: "百香QQ (中)", price: 50},
+        {name: "百香QQ (大)", price: 60},
+        {name: "西瓜原汁 (中)", price: 45},
+        {name: "西瓜原汁 (大)", price: 55},
+        {name: "西瓜牛奶 (中)", price: 60},
+        {name: "西瓜牛奶 (大)", price: 75},
+        {name: "金桔/檸檬原汁 (中)", price: 55},
+        {name: "金桔/檸檬原汁 (大)", price: 70},
+        {name: "翡翠檸檬 (大)", price: 65},
+        {name: "綠豆冰沙 (中)", price: 55},
+        {name: "綠豆冰沙 (大)", price: 70},
+        {name: "芒果冰沙 (中)", price: 55},
+        {name: "芒果冰沙 (大)", price: 70},
+        {name: "花生冰沙 (中)", price: 60},
+        {name: "花生冰沙 (大)", price: 75},
+        {name: "綠豆沙牛奶 (中)", price: 65},
+        {name: "綠豆沙牛奶 (大)", price: 85},
+        {name: "芒果沙牛奶 (中)", price: 65},
+        {name: "芒果沙牛奶 (大)", price: 85},
+        {name: "花生沙牛奶 (中)", price: 70},
+        {name: "花生沙牛奶 (大)", price: 90}
+    ]
+},
+{ 
+    id: 89,
+    name: "美味炸現", 
+    cover: "https://i.meee.com.tw/ZkbzhqA.jpg",
+    type: "小吃", 
+    lat: 25.006010, lng: 121.454648, 
+    menu: [
+        {name: "招牌無骨紅麴豆乳雞", price: 70},
+        {name: "酥香鮮魷魚", price: 70},
+        {name: "任選兩份 (紅麴豆乳雞/鮮魷魚)", price: 120}
+    ]
+},
+{ 
+    id: 90,
+    name: "鐵板燒", 
+    cover: "https://i.meee.com.tw/h2gDFrm.jpg",
+    type: "正餐/鐵板燒", 
+    lat: 25.006060, lng: 121.454576, 
+    note: "以上餐點均附青菜、豆芽、湯、飲料，白飯吃到飽",
+    menu: [
+        /* 套餐系列 */
+        {name: "海鮮餐 (鱈魚+花枝+蝦仁+蟹肉)", price: 370},
+        {name: "海陸餐 (牛排+花枝+蝦仁+蟹肉)", price: 370},
+        {name: "海陸空 (雞排+花枝+蝦仁+蟹肉)", price: 370},
+        {name: "情人餐 (牛排+雞排+花枝+蝦仁+蟹肉)", price: 470},
+
+        /* 單點主餐 */
+        {name: "蒜味蟹肉", price: 180},
+        {name: "沙朗牛排", price: 180},
+        {name: "奶油雞排", price: 180},
+        {name: "冰島鱈魚", price: 180},
+        {name: "生炒蝦仁", price: 180},
+        {name: "奶油花枝", price: 180},
+        {name: "蔥爆鯛魚", price: 180},
+        {name: "鐵板雞肉", price: 160},
+        {name: "香蒜豬肉", price: 160},
+        {name: "香蒜牛肉", price: 160},
+        {name: "香蒜羊肉", price: 160},
+
+        /* 蛋類 */
+        {name: "九層塔蛋", price: 40},
+        {name: "蔥花蛋", price: 40}
+    ]
+},
+{ 
+    id: 91,
+    name: "巷子口炒泡麵", 
+    cover: "https://i.meee.com.tw/6XCIDVE.jpg",
+    type: "正餐/小吃", 
+    lat: 25.006160, lng: 121.454485, 
+    menu: [
+        /* 主餐系列 */
+        {name: "肉多多 (豬)", price: 100},
+        {name: "醬爆蝦", price: 100},
+        {name: "蟹肉棒", price: 100},
+        {name: "豪華海陸總匯", price: 160},
+        {name: "無敵真龍蝦", price: 299},
+        {name: "素食", price: 70},
+
+        /* 醬料選擇 (不計價) */
+        {name: "醬料：川味麻辣", price: 0},
+        {name: "醬料：泰式檸香", price: 0},
+        {name: "醬料：日式照燒", price: 0},
+        {name: "醬料：台式麻油", price: 0}
+    ]
+},
+{ 
+    id: 92,
+    name: "快樂QQ球", 
+    cover: "https://i.meee.com.tw/AUKqd8V.jpg",
+    type: "小吃", 
+    lat: 25.006073, lng: 121.454651, 
+    menu: [
+        {name: "QQ球 (大包 12顆)", price: 55},
+        {name: "QQ球 (小包 7顆)", price: 35},
+        /* 調味粉選項 */
+        {name: "口味：原味", price: 0},
+        {name: "口味：梅粉", price: 0},
+        {name: "口味：胡椒粉", price: 0},
+        {name: "口味：起司粉", price: 0},
+        {name: "口味：花生粉", price: 0},
+        {name: "口味：海苔粉", price: 0},
+        {name: "口味：巧克力粉", price: 0}
+    ]
+},
+{ 
+    id: 93,
+    name: "詹記 無骨排骨酥", 
+    cover: "https://i.meee.com.tw/9ggaD5Z.jpg",
+    type: "小吃", 
+    lat: 25.006080, lng: 121.454643, 
+    menu: [
+        /* 份量選擇 */
+        {name: "無骨排骨酥 (小)", price: 60},
+        {name: "無骨排骨酥 (中)", price: 110},
+        {name: "無骨排骨酥 (大)", price: 160},
+        {name: "無骨排骨酥 (特大)", price: 210},
+        /* 口味選項 */
+        {name: "口味：椒鹽", price: 0},
+        {name: "口味：四川麻辣", price: 0},
+        {name: "口味：梅子", price: 0}
+    ]
+},
+{ 
+    id: 94,
+    name: "沙威瑪", 
+    cover: "https://i.meee.com.tw/dEh6Ep6.jpg",
+    type: "小吃", 
+    lat: 25.005985, lng: 121.454767, 
+    menu: [
+        /* 主餐 */
+        {name: "沙威瑪 (單份)", price: 70},
+        {name: "沙威瑪 (三份)", price: 200},
+
+        /* 口味選擇 */
+        {name: "口味：原味 / 黑胡椒 / 黃芥末", price: 0},
+        {name: "口味：哇沙米 / 香蒜 / 辣味", price: 0},
+
+        /* 加料項目 */
+        {name: "加購 玉米", price: 10},
+        {name: "加購 起司一片", price: 10},
+        {name: "加購 牛雞雙拼", price: 10},
+        {name: "加購 蛋", price: 15}
+    ]
+},
+{ 
+    id: 95,
+    name: "鮮匠大師造型熱狗", 
+    cover: "https://i.meee.com.tw/PinSCWu.jpg",
+    type: "點心/小吃", 
+    lat: 25.005978, lng: 121.454789, 
+    menu: [
+        /* 脆皮系列 */
+        {name: "脆皮熱狗", price: 45},
+        {name: "脆麵熱狗", price: 50},
+        {name: "美式大熱狗", price: 60},
+        {name: "脆薯熱狗 (原味)", price: 60},
+        {name: "脆薯熱狗 (煙燻)", price: 55},
+
+        /* 韓國拔絲起司系列 */
+        {name: "經典拔絲", price: 60},
+        {name: "拔絲起司棒", price: 70},
+        {name: "北海道起司蝦棒", price: 80}
+    ]
+},
+{ 
+    id: 96,
+    name: "板橋第一家 豬血糕", 
+    cover: "https://i.meee.com.tw/30mIda7.jpg",
+    type: "小吃", 
+    lat: 25.005957, lng: 121.454808, 
+    menu: [
+        {name: "豬血糕", price: 40},
+        /* 口味選項 */
+        {name: "口味：原味 / 小辣 / 麻辣", price: 0}
+    ]
+},
+{ 
+    id: 97,
+    name: "冰糖葫蘆", 
+    cover: "https://i.meee.com.tw/3v0rI7Z.jpg",
+    type: "甜點/點心", 
+    lat: 25.005943, lng: 121.454865, 
+    menu: [
+        {name: "草莓冰糖葫蘆 (1串)", price: 60},
+        {name: "草莓冰糖葫蘆 (2串)", price: 100},
+        {name: "蘋果冰糖葫蘆", price: 65}
+    ]
+},
+{ 
+    id: 98,
+    name: "甘蔗王", 
+    cover: "https://i.meee.com.tw/xBBGwoj.jpg",
+    type: "飲料", 
+    lat: 25.005904, lng: 121.454886, 
+    menu: [
+        {name: "甘蔗汁 (小)", price: 40},
+        {name: "甘蔗汁 (中)", price: 50},
+        {name: "甘蔗汁 (大)", price: 60}
+    ]
+},
+{ 
+    id: 99,
+    name: "眼鏡仔豬血湯 24H", 
+    cover: "https://i.meee.com.tw/rcouOXj.jpg",
+    type: "小吃", 
+    lat: 25.005625, lng: 121.455526, 
+    menu: [
+        {name: "豬血腸湯", price: 70},
+        {name: "豬腸湯", price: 70},
+        {name: "豬血湯", price: 70},
+        {name: "蚵仔麵線 (小)", price: 55},
+        {name: "蚵仔麵線 (大)", price: 70},
+        {name: "炒米粉 (小)", price: 55},
+        {name: "炒米粉 (大)", price: 70},
+        {name: "炒麵 (小)", price: 55},
+        {name: "炒麵 (大)", price: 70}
+    ]
+},
+{ 
+    id: 100,
+    name: "紅茶冰", 
+    cover: "https://i.meee.com.tw/YhnAXQm.jpg",
+    type: "飲料", 
+    lat: 25.005616, lng: 121.455554, 
+    menu: [
+        /* 原味茶系列 */
+        {name: "招牌紅茶冰", price: 35},
+        {name: "金萱綠茶", price: 35},
+        {name: "冬瓜茶", price: 35},
+        {name: "仙草干茶", price: 40},
+        {name: "高山青茶", price: 40},
+        {name: "日月潭紅茶", price: 40},
+
+        /* 調茶系列 */
+        {name: "冬瓜紅/綠", price: 40},
+        {name: "蜂蜜紅/綠", price: 40},
+        {name: "豆漿紅/冬", price: 40},
+        {name: "珍珠紅/綠/冬", price: 40},
+        {name: "仙草紅/綠/冬", price: 40},
+        {name: "椰果紅/綠/冬", price: 40},
+        {name: "雪淇冰紅/綠/冬", price: 50},
+        {name: "布丁紅/綠/冬", price: 45},
+        {name: "QQ 紅/綠/冬", price: 45},
+
+        /* 奶茶系列 */
+        {name: "經典奶茶", price: 50},
+        {name: "珍珠奶茶", price: 55},
+        {name: "仙草奶茶", price: 55},
+        {name: "椰果奶茶", price: 55},
+        {name: "統一布丁奶茶", price: 60},
+        {name: "奶茶 3Q", price: 60},
+
+        /* 鮮奶系列 */
+        {name: "紅茶鮮奶", price: 55},
+        {name: "綠茶鮮奶", price: 55},
+        {name: "冬瓜鮮奶", price: 55},
+        {name: "鮮奶茶 (加珍珠/仙草)", price: 60},
+        {name: "仙草奶凍", price: 60},
+        {name: "鮮奶仙草凍粉圓", price: 60},
+        {name: "黑糖鮮奶粉圓", price: 60},
+
+        /* 果茶與特調系列 */
+        {name: "凍檸紅/綠", price: 55},
+        {name: "百香紅/綠", price: 55},
+        {name: "柳橙紅/綠", price: 55},
+        {name: "冬瓜檸檬/金桔", price: 55},
+        {name: "冬瓜百香", price: 55},
+        {name: "金桔檸檬汁", price: 55},
+        {name: "蜂蜜檸檬", price: 55},
+        {name: "檸檬愛玉", price: 55},
+        {name: "多多綠", price: 55},
+        {name: "百香多多綠", price: 60},
+        {name: "柳橙多多綠", price: 60},
+        {name: "檸檬多多綠", price: 60},
+        {name: "百香 QQ 綠", price: 60},
+        {name: "鳳柳水果茶", price: 60},
+        {name: "百香柳橙綠", price: 60},
+        {name: "冬瓜檸檬雪淇", price: 60},
+        {name: "蜂蜜檸檬小紫蘇", price: 60},
+
+        /* 加料區 */
+        {name: "加料：珍珠/仙草/椰果/愛玉/小紫蘇", price: 5},
+        {name: "加料：統一布丁/雪淇冰(1球)/多多", price: 15}
+    ]
+},
+{ 
+    id: 101,
+    name: "黃家優格霜淇淋", 
+    cover: "https://i.meee.com.tw/nl4fLL8.jpg",
+    type: "甜點/冰品", 
+    lat: 25.005870, lng: 121.454889, 
+    menu: [
+        {name: "優格霜淇淋 (小杯)", price: 40},
+        {name: "優格霜淇淋 (大杯)", price: 50},
+        /* 口味選項 */
+        {name: "口味：香草", price: 0},
+        {name: "口味：巧克力", price: 0},
+        {name: "口味：香草巧克力 (綜合)", price: 0}
+    ]
+},
+{ 
+    id: 102,
+    name: "水餃大王", 
+    cover: "https://i.meee.com.tw/8CvAute.jpg",
+    type: "正餐/麵食", 
+    lat: 25.005853, lng: 121.454872, 
+    menu: [
+        /* 牛肉麵系列 */
+        {name: "招牌麵 (牛肉、牛筋、牛肚)", price: 240},
+        {name: "紅燒牛筋麵", price: 200},
+        {name: "紅燒半肚半肉牛肉麵", price: 200},
+        {name: "紅燒牛肚麵", price: 180},
+        {name: "家常刀切牛肉麵", price: 150},
+        {name: "紅燒牛肉麵", price: 150},
+        {name: "麻辣牛肉麵", price: 150},
+        {name: "麻辣牛肉冬粉", price: 150},
+        {name: "沙茶牛肉乾麵", price: 150},
+        {name: "餛飩牛肉湯麵", price: 150},
+        {name: "牛肉湯麵", price: 80},
+
+        /* 一般麵食 */
+        {name: "鮮肉大餛飩麵", price: 110},
+        {name: "酸辣湯麵", price: 80},
+        {name: "榨菜麵", price: 80},
+        {name: "榨菜肉絲麵", price: 80},
+        {name: "麻醬麵", price: 80},
+        {name: "陽春乾麵", price: 50},
+        {name: "陽春湯麵", price: 50},
+
+        /* 湯餃/水餃/抄手 */
+        {name: "紅燒牛肉湯餃 (加肉)", price: 200},
+        {name: "紅燒牛肉湯餃", price: 110},
+        {name: "酸辣湯餃", price: 110},
+        {name: "榨菜肉絲湯餃", price: 110},
+        {name: "手工水餃 (韭菜/鮮肉)", price: 7},
+        {name: "餛飩紅油抄手", price: 80},
+        {name: "水餃紅油抄手", price: 80},
+
+        /* 湯類 */
+        {name: "紅燒牛肉湯", price: 130},
+        {name: "餛飩牛肉湯", price: 80},
+        {name: "鮮肉大餛飩湯", price: 80},
+        {name: "肝連湯", price: 70},
+        {name: "粉腸湯", price: 70},
+        {name: "榨菜肉絲蛋花湯", price: 45},
+        {name: "牛肉蛋花湯", price: 45},
+        {name: "酸辣湯", price: 45},
+        {name: "貢丸湯", price: 45},
+        {name: "青菜蛋花湯", price: 40},
+        {name: "青菜湯", price: 40},
+
+        /* 滷味/飯/小菜 */
+        {name: "綜合肉肚筋拼盤", price: 350},
+        {name: "滷牛筋", price: 140},
+        {name: "滷牛肉", price: 110},
+        {name: "滷牛肚", price: 110},
+        {name: "魯肉飯", price: 40},
+        {name: "燙青菜", price: 45},
+        {name: "皮蛋豆腐", price: 40}
+    ]
+},
+{ 
+    id: 103,
+    name: "四季 藥燉排骨", 
+    cover: "https://i.meee.com.tw/wYmakSL.jpg",
+    type: "小吃", 
+    lat: 25.005951, lng: 121.454890, 
+    menu: [
+        {name: "藥燉排骨", price: 90}
+    ]
+},
+{ 
+    id: 104,
+    name: "好記 東山鴨頭", 
+    cover: "https://i.meee.com.tw/CnLZJwm.jpg",
+    type: "小吃", 
+    lat: 25.005938, lng: 121.454908, 
+    menu: [
+        {name: "四季豆", price: 35},
+        {name: "杏鮑菇", price: 30},
+        {name: "鴨舌 (2支)", price: 30},
+        {name: "花枝燒", price: 30},
+        {name: "魚豆腐", price: 30},
+        {name: "海帶 (2片)", price: 20},
+        {name: "豆皮", price: 25},
+        {name: "香菇", price: 35},
+        {name: "米血", price: 30},
+        {name: "雞心", price: 30},
+        {name: "雞皮", price: 25},
+        {name: "鳥蛋 (5顆)", price: 30},
+        {name: "花枝丸", price: 35},
+        {name: "鴨肉丸", price: 25},
+        {name: "鑫鑫腸", price: 20},
+        {name: "蔥大腸", price: 100},
+        {name: "豆干 (3片)", price: 20},
+        {name: "甜不辣 (3片)", price: 30},
+        {name: "百頁", price: 20},
+        {name: "雞屁股", price: 30},
+        {name: "雞腳崙 (4顆)", price: 20},
+        {name: "雞爪 (3支)", price: 35},
+        {name: "鴨胗", price: 35},
+        {name: "鴨翅", price: 35},
+        {name: "鴨脖子", price: 35},
+        {name: "鴨頭殼", price: 35},
+        {name: "鴨頭", price: 50}
+    ]
+},
+{ 
+    id: 105,
+    name: "大腸包小腸", 
+    cover: "https://i.meee.com.tw/EhhqwER.jpg",
+    type: "小吃", 
+    lat: 25.005898, lng: 121.454927, 
+    menu: [
+        /* 主餐與單點 */
+        {name: "大腸包小腸 (1份)", price: 75},
+        {name: "香腸 (單支)", price: 45},
+        {name: "香腸 (3支)", price: 120},
+        {name: "米腸 (單支)", price: 35},
+
+        /* 配料與口味選項 */
+        {name: "口味：小黃瓜、泡菜、奶油、芥末", price: 0},
+        {name: "口味：香菜、麻辣、黑胡椒、蒜泥", price: 0},
+        {name: "口味：蒜苗、蜜汁", price: 0}
+    ]
+},
+{ 
+    id: 106,
+    name: "烤鳥蛋", 
+    cover: "https://i.meee.com.tw/clnJyb8.jpg",
+    type: "小吃", 
+    lat: 25.005870, lng: 121.454978, 
+    menu: [
+        {name: "原味鳥蛋 (一串 5顆)", price: 25},
+        {name: "原味鳥蛋 (三串 5顆/串)", price: 70},
+        {name: "原味鳥蛋 (一串 7顆)", price: 35},
+        {name: "原味鳥蛋 (三串 7顆/串)", price: 100}
+    ]
+},
+{ 
+    id: 107,
+    name: "炸鮮奶", 
+    cover: "https://i.meee.com.tw/ryujkHT.jpg",
+    type: "點心", 
+    lat: 25.005843, lng: 121.454997, 
+    menu: [
+        {name: "炸鮮奶 (一串)", price: 30},
+        {name: "炸鮮奶 (三串)", price: 70}
+    ]
+},
+{ 
+    id: 108,
+    name: "大甲芋頭霸王", 
+    cover: "https://i.meee.com.tw/S1n6wca.jpg",
+    type: "飲料", 
+    lat: 25.005828, lng: 121.455076, 
+    menu: [
+        {name: "芋頭西米露 (小)", price: 65},
+        {name: "芋頭西米露 (大)", price: 75},
+        {name: "芋頭牛奶 (小)", price: 60},
+        {name: "芋頭牛奶 (大)", price: 70}
+    ]
+},
+{ 
+    id: 109,
+    name: "阿亮沙威瑪", 
+    cover: "https://i.meee.com.tw/5XfLGW3.jpg",
+    type: "小吃", 
+    lat: 25.005834, lng: 121.455083, 
+    menu: [
+        /* 主餐 */
+        {name: "沙威瑪 (一份)", price: 70},
+        {name: "沙威瑪 (三份特價)", price: 200},
+
+        /* 口味選擇 */
+        {name: "口味：原味 / 辣味 / 蒜味", price: 0},
+        {name: "口味：黑胡椒 / 哇沙米 / 黃芥末", price: 0},
+
+        /* 加料區 */
+        {name: "加購 玉米", price: 10},
+        {name: "加購 起司", price: 10},
+        {name: "加購 加肉", price: 10}
+    ]
+},
+{ 
+    id: 110,
+    name: "新疆羊肉串", 
+    cover: "https://i.meee.com.tw/8aunCBQ.jpg",
+    type: "燒烤/小吃", 
+    lat: 25.005844, lng: 121.455137, 
+    menu: [
+        /* 特價商品 (25元系列) */
+        {name: "貼標商品：羊肉串", price: 25},
+        {name: "特價：五串 (限貼標商品)", price: 100},
+
+        /* 其他烤串 */
+        {name: "梅花豬", price: 35},
+        {name: "鹿肉串", price: 35},
+        {name: "雞心串", price: 30},
+        {name: "甜不辣", price: 20}
+    ]
+},
+{ 
+    id: 111,
+    name: "不一樣的臭豆腐", 
+    cover: "https://i.meee.com.tw/vkHGmlh.jpg",
+    type: "小吃", 
+    lat: 25.005823, lng: 121.455173, 
+    menu: [
+        {name: "麻辣臭豆腐", price: 95},
+        {name: "鴨血臭豆腐", price: 95},
+        {name: "腸旺臭豆腐", price: 190},
+        {name: "麻辣泡飯", price: 95}
+    ]
+},
+{ 
+    id: 112,
+    name: "平價鐵板牛排", 
+    cover: "https://i.meee.com.tw/TAzfKRD.jpg",
+    type: "正餐/鐵板燒", 
+    lat: 25.005809, lng: 121.455172, 
+    menu: [
+        /* 排餐系列 */
+        {name: "平價牛排", price: 200},
+        {name: "香煎厚片平板豬排", price: 210},
+        {name: "黃金超大雞排", price: 210},
+        {name: "精選厚片梅花豬排", price: 240},
+        {name: "嚴選北海花枝排", price: 250},
+        {name: "厚片沙朗牛排", price: 270},
+        {name: "厚片鱈魚排", price: 300},
+        {name: "角尖腓力牛排", price: 330},
+        {name: "雙拼特餐", price: 330},
+        {name: "香煎鮭魚", price: 350},
+        {name: "頂級沙朗牛排 (12盎司)", price: 360},
+        {name: "北海花枝排 + 牛/豬/雞 (任一)", price: 360},
+        {name: "海鮮全餐", price: 370},
+        {name: "無骨牛小排", price: 430},
+        {name: "大蝦佬", price: 430},
+
+        /* 其他單點 */
+        {name: "鐵板麵", price: 110},
+        {name: "濃湯/飲料", price: 40},
+        {name: "餐包", price: 15}
+    ]
+},
+{ 
+    id: 113,
+    name: "紅茶鮮乳", 
+    cover: "https://i.meee.com.tw/w01eiwi.jpg",
+    type: "飲料", 
+    lat: 25.005805, lng: 121.455161, 
+    menu: [
+        /* 鮮乳系列 */
+        {name: "古早味紅茶鮮乳", price: 60},
+        {name: "金典紅茶鮮乳", price: 60},
+        {name: "茉想綠茶鮮乳", price: 60},
+        {name: "黑糖冬瓜鮮乳", price: 60},
+        {name: "濃焙烏龍鮮乳", price: 60},
+
+        /* 鮮乳+珍珠系列 */
+        {name: "古早味紅茶鮮乳+珍珠", price: 60},
+        {name: "金典紅茶鮮乳+珍珠", price: 60},
+        {name: "茉想綠茶鮮乳+珍珠", price: 60},
+        {name: "黑糖冬瓜鮮乳+珍珠", price: 60},
+        {name: "濃焙烏龍鮮乳+珍珠", price: 60},
+
+        /* 牛羊乳系列 */
+        {name: "古早味紅茶牛羊乳", price: 60},
+        {name: "金典紅茶牛羊乳", price: 60},
+        {name: "茉想綠茶牛羊乳", price: 60},
+        {name: "黑糖冬瓜牛羊乳", price: 60},
+        {name: "濃焙烏龍牛羊乳", price: 60},
+
+        /* 羊乳系列 */
+        {name: "古早味紅茶羊乳", price: 60},
+        {name: "金典紅茶羊乳", price: 60},
+        {name: "茉想綠茶羊乳", price: 60},
+        {name: "黑糖冬瓜羊乳", price: 60},
+        {name: "濃焙烏龍羊乳", price: 60},
+
+        /* 原味茶與珍珠茶系列 */
+        {name: "古早味紅茶", price: 30},
+        {name: "金典紅茶", price: 30},
+        {name: "茉想綠茶", price: 30},
+        {name: "黑糖冬瓜", price: 30},
+        {name: "濃焙烏龍", price: 30},
+        {name: "古早味紅茶+珍珠", price: 40},
+        {name: "金典紅茶+珍珠", price: 40},
+        {name: "茉想綠茶+珍珠", price: 40},
+        {name: "黑糖冬瓜+珍珠", price: 40},
+        {name: "濃焙烏龍+珍珠", price: 40},
+
+        /* 特調與其他 */
+        {name: "多多綠茶", price: 55},
+        {name: "檸檬多多綠茶", price: 55},
+        {name: "檸檬古早味/金典紅/茉香綠", price: 45},
+        {name: "桂花酸梅湯", price: 55},
+        {name: "冬瓜/紅茶豆漿", price: 45},
+        {name: "仙草茶", price: 30}
+    ]
+},
+{ 
+    id: 114,
+    name: "奶Q地瓜球", 
+    cover: "https://i.meee.com.tw/j9MbuYW.jpg",
+    type: "點心/小吃", 
+    lat: 25.005800, lng: 121.455182, 
+    menu: [
+        {name: "地瓜球 (小包)", price: 35},
+        {name: "地瓜球 (大包)", price: 55}
+    ]
+},
+{ 
+    id: 115,
+    name: "揚記 拔絲地瓜", 
+    cover: "https://i.meee.com.tw/2THgAEi.jpg",
+    type: "甜點/小吃", 
+    lat: 25.005791, lng: 121.455197, 
+    menu: [
+        {name: "拔絲地瓜/芋頭/綜合/糯米炸 (一盒)", price: 60},
+        {name: "拔絲地瓜/芋頭/綜合/糯米炸 (兩盒)", price: 100},
+        /* 品項清單 */
+        {name: "品項：綜合拔絲", price: 0},
+        {name: "品項：拔絲地瓜", price: 0},
+        {name: "品項：拔絲芋頭", price: 0},
+        {name: "品項：糯米炸", price: 0}
+    ]
+},
+{ 
+    id: 116,
+    name: "傳統手工甘草芭樂", 
+    cover: "https://i.meee.com.tw/O7uiRat.jpg",
+    type: "點心", 
+    lat: 25.005776, lng: 121.455235, 
+    menu: [
+        {name: "甘草芭樂 (份)", price: 80},
+        {name: "甘草芭樂 (大)", price: 100},
+        {name: "原味芭樂 (份)", price: 80},
+        {name: "原味芭樂 (大)", price: 100}
+    ]
+},
+{ 
+    id: 117,
+    name: "上海 手撕雞小館", 
+    cover: "https://i.meee.com.tw/LjJ3Xck.jpg",
+    type: "小吃", 
+    lat: 25.005769, lng: 121.455255, 
+    menu: [
+        {name: "青檸開胃手撕雞", price: 150},
+        {name: "四川麻辣手撕雞", price: 150},
+        {name: "胡麻醬香手撕雞", price: 150},
+        {name: "泰式酸辣手撕雞", price: 150}
+    ]
+},
+{ 
+    id: 118,
+    name: "喜樂鐵板燒", 
+    cover: "https://i.meee.com.tw/mWSYqNb.jpg",
+    type: "正餐/鐵板燒", 
+    lat: 25.005759, lng: 121.455290, 
+    menu: [
+        /* 基礎排餐 (附青菜/豆芽/飯/湯/飲料) */
+        {name: "香蒜牛肉/羊肉/豬肉/雞肉", price: 170},
+        {name: "香煎鮭魚排", price: 200},
+        {name: "比目魚 (鱈魚)", price: 200},
+        {name: "醬燒鯛魚", price: 200},
+        {name: "沙朗牛排", price: 200},
+        {name: "塔香魷魚", price: 190},
+        {name: "生炒蝦仁", price: 190},
+        {name: "鐵板鮮蚵", price: 200},
+        {name: "鐵板蟹肉", price: 200},
+        {name: "奶油雞腿", price: 200},
+        {name: "超大黃金雞腿", price: 200},
+
+        /* 套餐系列 */
+        {name: "海鮮餐 (鱈魚+魷魚+蝦仁+蟹肉)", price: 400},
+        {name: "海陸餐 (牛排+魷魚+蝦仁+蟹肉)", price: 400},
+        {name: "海空餐 (雞腿+魷魚+蝦仁+蟹肉)", price: 400},
+        {name: "情人餐 (牛排+雞腿+魷魚+蝦仁+蟹肉)", price: 500},
+
+        /* 單點 */
+        {name: "單點：蔥花蛋", price: 40}
+    ]
+},
+{ 
+    id: 119,
+    name: "王記麻油雞", 
+    cover: "https://i.meee.com.tw/VB7VkNP.jpg",
+    type: "正餐/小吃", 
+    lat: 25.005725, lng: 121.455357, 
+    menu: [
+        {name: "雞塊", price: 150},
+        {name: "雞腿", price: 180},
+        {name: "湯麵線", price: 35},
+        {name: "乾麵線", price: 20}
+    ]
+},
+{ 
+    id: 120,
+    name: "喫尤平價鐵板燒", 
+    cover: "https://i.meee.com.tw/oKyzkvD.jpg",
+    type: "正餐/鐵板燒", 
+    lat: 25.005737, lng: 121.455319, 
+    menu: [
+        /* 組合餐系列 */
+        {name: "喫尤合餐 (2人份：肋眼心/嫩蝦/雞腿/玉米/銷魂蛋)", price: 990},
+        {name: "三人合餐 (3人份：沙朗/雞腿/中卷/多利魚/打拋豬)", price: 950},
+        {name: "家庭合餐 (3人份：菲力/鮭魚/多利魚/雞球/豬肉片)", price: 850},
+        {name: "雙人合餐 (2人份：沙朗/蝦仁/多利魚/豬肉片)", price: 690},
+        {name: "情侶合餐 (2人份：雞腿/鮭魚/總匯三鮮)", price: 590},
+        {name: "海陸套餐 (菲力/鮭魚/奶油嫩蝦)", price: 560},
+        {name: "招牌套餐 (沙朗/雞腿/雲醬豆干絲)", price: 460},
+        {name: "蔬食套餐 (金沙杏鮑菇/鐵板豆腐)", price: 210},
+
+        /* 主餐系列 */
+        {name: "肋眼心牛排", price: 460},
+        {name: "菲力牛排 (醬炒/原煎)", price: 320},
+        {name: "椒麻雞腿", price: 270},
+        {name: "沙朗牛排 (醬炒/原煎)", price: 260},
+        {name: "手切大比目扁鱈魚", price: 260},
+        {name: "手切鮭魚", price: 260},
+        {name: "去骨雞腿 (醬炒/原煎)", price: 240},
+        {name: "去骨雞腿 (鳳梨口味)", price: 260},
+        {name: "糖醋魚片", price: 240},
+        {name: "鳳梨蝦球", price: 240},
+        {name: "板燒蝦仁 (三杯)", price: 240},
+        {name: "板燒蝦仁 (金沙四季)", price: 270},
+        {name: "蒜香奶油嫩蝦", price: 230},
+        {name: "總匯三鮮 (蝦仁/中卷/雞球)", price: 230},
+        {name: "蔥爆豬里肌", price: 230},
+        {name: "雞球 (宮保)", price: 220},
+        {name: "雞球 (魚子焦糖/蜜汁腰果)", price: 250},
+        {name: "豆豉蚵仔蛋", price: 220},
+        {name: "打拋豬", price: 220},
+        {name: "多利魚", price: 210},
+        {name: "醬爆中卷", price: 210},
+        {name: "牛肉片 (醬炒)", price: 200},
+        {name: "牛肉片 (蔥爆)", price: 230},
+        {name: "羊肉片 (醬炒)", price: 200},
+        {name: "羊肉片 (沙茶)", price: 230},
+        {name: "豬肉片 (醬炒)", price: 190},
+        {name: "豬肉片 (金沙豆腐)", price: 220},
+
+        /* 平日快餐/甜點 */
+        {name: "牛肉/豬肉鐵板炒麵", price: 130},
+        {name: "三杯雞丁/豬肉片飯", price: 120},
+        {name: "喫尤聖代", price: 35},
+
+        /* 配餐/蛋料理 */
+        {name: "椒皮嫩肉 (雞蛋豆腐)", price: 130},
+        {name: "四大天王 (四大時蔬)", price: 120},
+        {name: "銷魂蛋 (宮保荷包蛋/皮蛋/花生)", price: 100},
+        {name: "金沙杏鮑菇 / 紅燒豆皮 / 魚香烘蛋", price: 100},
+        {name: "奶油金針菇 / 蝦醬時蔬 / 宮保高麗菜", price: 85},
+        {name: "玉米起士蛋捲", price: 65},
+        {name: "蒜頭蛋", price: 60},
+        {name: "鐵板豆腐 / 季節蔬菜 / 雲醬豆干絲 / 玉米小炒", price: 50},
+        {name: "玉米/九層塔/蔥花/菜圃蛋", price: 40},
+        {name: "荷包蛋", price: 20},
+        {name: "外帶白飯", price: 10}
+    ]
+},
+{ 
+    id: 121,
+    name: "養生 白甘蔗汁", 
+    cover: "https://i.meee.com.tw/3sHmK1R.jpg",
+    type: "飲料", 
+    lat: 25.005755, lng: 121.455327, 
+    menu: [
+        {name: "甘蔗汁", price: 50},
+        {name: "話梅甘蔗汁", price: 55},
+        {name: "檸檬甘蔗汁", price: 55},
+        {name: "金桔甘蔗汁", price: 55},
+        {name: "鮮奶甘蔗汁", price: 60},
+        {name: "薑母甘蔗汁 (熱)", price: 60}, // 薑母通常視為熱飲品項，價格參照鮮奶系列或依現場為主
+        {name: "冷熱選擇：冰 / 溫 / 熱", price: 0}
+    ]
+},
+{ 
+    id: 122,
+    name: "大酥兄香香雞", 
+    cover: "https://i.meee.com.tw/CDM35ww.jpg",
+    type: "小吃", 
+    lat: 25.005776, lng: 121.455335, 
+    menu: [
+        {name: "香香雞 (小份)", price: 60},
+        {name: "香香雞 (中份)", price: 100},
+        {name: "香香雞 (大份)", price: 200},
+        /* 口味選擇 */
+        {name: "口味：原味 / 椒鹽 / 辣味", price: 0}
+    ]
+},
+{ 
+    id: 123,
+    name: "無骨油雞/醉雞 (戰鬥雞)", 
+    cover: "https://i.meee.com.tw/62xUAoO.jpg",
+    type: "小吃/涼菜", 
+    lat: 25.005718, lng: 121.455376, 
+    menu: [
+        /* 主食類 (口味：水晶油雞/紹興醉雞/泰式酸辣) */
+        {name: "雞腿 (大份)", price: 240},
+        {name: "雞腿 (小份)", price: 135},
+        {name: "雞胸", price: 125},
+        {name: "雞翅", price: 55},
+
+        /* 副餐/內臟類 */
+        {name: "雞腳 / 龍骨 (一個)", price: 20},
+        {name: "雞腳 / 龍骨 (六個)", price: 110},
+        {name: "雞珍 / 雞心 (三個)", price: 30},
+        {name: "雞肝 (二個)", price: 30},
+        {name: "雞冠/脖子/雞皮/尾椎/尾翅/骨輪 (一個)", price: 15},
+        {name: "雞冠/脖子/雞皮/尾椎/尾翅/骨輪 (四個)", price: 50},
+
+        /* 小菜 */
+        {name: "各式小菜 (一樣)", price: 30},
+        {name: "各式小菜 (四樣特價)", price: 100}
+    ]
+},
+{ 
+    id: 124,
+    name: "洪君 現打果汁", 
+    cover: "https://i.meee.com.tw/oW4C1Jz.jpg",
+    type: "飲料", 
+    lat: 25.005740, lng: 121.455448, 
+    menu: [
+        /* 牛奶系列 */
+        {name: "芒果牛奶 / 草莓牛奶", price: 90},
+        {name: "酪梨牛奶 (大)", price: 85},
+        {name: "南瓜牛奶 / 酪梨牛奶 (小)", price: 65},
+        {name: "蘋果牛奶 (大)", price: 80},
+        {name: "蘋果牛奶 (小)", price: 70},
+        {name: "木瓜牛奶 (大)", price: 75},
+        {name: "木瓜牛奶 (小)", price: 65},
+        {name: "蜂蜜牛奶 (大)", price: 55},
+        {name: "蜂蜜牛奶 (小)", price: 45},
+
+        /* 果汁/冰沙系列 */
+        {name: "綜合果汁 / 芒果汁 / 芒果冰沙", price: 90},
+        {name: "檸檬柚子茶", price: 85},
+        {name: "火龍果香蕉 / 芭樂檸檬汁", price: 80},
+        {name: "蘋果汁 (大)", price: 80},
+        {name: "蘋果汁 (小)", price: 70},
+        {name: "番茄梅汁", price: 75},
+        {name: "香濃芭樂汁 / 蜂蜜檸檬冰沙", price: 70}
+    ]
+},
+{ 
+    id: 125,
+    name: "糖炒栗子", 
+    cover: "https://i.meee.com.tw/N3BXc1o.jpg",
+    type: "小吃", 
+    lat: 25.005733, lng: 121.455417, 
+    menu: [
+        {name: "糖炒栗子 (小份)", price: 50},
+        {name: "糖炒栗子 (大份)", price: 100}
+    ]
+},
+{ 
+    id: 126,
+    name: "小阿姨現打果汁", 
+    cover: "https://i.meee.com.tw/rswHuBD.jpg",
+    type: "飲料", 
+    lat: 25.005726, lng: 121.455445, 
+    menu: [
+        /* 酪梨系列 */
+        {name: "酪梨布丁牛奶 (小)", price: 75},
+        {name: "酪梨布丁牛奶 (大)", price: 95},
+        {name: "酪梨香蕉牛奶 (小)", price: 75},
+        {name: "酪梨香蕉牛奶 (大)", price: 95},
+        {name: "酪梨蘋果牛奶 (小)", price: 75},
+        {name: "酪梨蘋果牛奶 (大)", price: 95},
+
+        /* 奇異果系列 */
+        {name: "奇異果汁 (小)", price: 70},
+        {name: "奇異果汁 (大)", price: 90},
+        {name: "奇異果蘋果汁 (小)", price: 70},
+        {name: "奇異果蘋果汁 (大)", price: 90},
+        {name: "奇異果鳳梨汁 (小)", price: 70},
+        {name: "奇異果鳳梨汁 (大)", price: 90},
+        {name: "奇異果火龍果汁 (小)", price: 70},
+        {name: "奇異果火龍果汁 (大)", price: 90},
+        {name: "滿杯奇異果", price: 60},
+
+        /* 氣泡飲系列 */
+        {name: "葡萄氣泡飲", price: 50},
+        {name: "蘋果氣泡飲", price: 50},
+        {name: "草莓氣泡飲", price: 50},
+        {name: "檸檬氣泡飲", price: 50},
+        {name: "百香果氣泡飲", price: 50},
+
+        /* 冰沙系列 */
+        {name: "芒果牛奶冰沙", price: 90},
+        {name: "檸檬養樂多冰沙", price: 70},
+        {name: "綠豆冰沙", price: 60},
+        {name: "養樂多冰沙", price: 60},
+        {name: "西瓜冰沙", price: 60},
+
+        /* 木瓜與西瓜系列 */
+        {name: "木瓜牛奶", price: 70},
+        {name: "木瓜香蕉奶", price: 80},
+        {name: "西瓜牛奶", price: 70},
+        {name: "西瓜多多", price: 70},
+        {name: "西瓜汁", price: 60},
+
+        /* 香蕉/火龍果/蘋果/鳳梨系列 */
+        {name: "香蕉牛奶 (小)", price: 70},
+        {name: "香蕉牛奶 (大)", price: 80},
+        {name: "香蕉蘋果牛奶 (小)", price: 70},
+        {name: "香蕉蘋果牛奶 (大)", price: 80},
+        {name: "火龍果汁 (小)", price: 60},
+        {name: "火龍果汁 (大)", price: 70},
+        {name: "火龍果牛奶 (小)", price: 70},
+        {name: "火龍果牛奶 (大)", price: 80},
+        {name: "火龍果香蕉牛奶 (小)", price: 70},
+        {name: "火龍果香蕉牛奶 (大)", price: 80},
+        {name: "鳳梨汁 (小)", price: 60},
+        {name: "鳳梨汁 (大)", price: 70},
+        {name: "鳳梨芭樂 (小)", price: 70},
+        {name: "鳳梨芭樂 (大)", price: 80},
+        {name: "鳳梨火龍果 (小)", price: 70},
+        {name: "鳳梨火龍果 (大)", price: 80},
+        {name: "蘋果汁 (小)", price: 60},
+        {name: "蘋果汁 (大)", price: 70},
+        {name: "蘋果牛奶 (小)", price: 70},
+        {name: "蘋果牛奶 (大)", price: 80},
+        {name: "蘋果多多 (小)", price: 70},
+        {name: "蘋果多多 (大)", price: 80},
+        {name: "蘋果鳳梨 (小)", price: 70},
+        {name: "蘋果鳳梨 (大)", price: 80},
+
+        /* 芭樂與柳橙系列 */
+        {name: "芭樂汁 (小)", price: 50},
+        {name: "芭樂汁 (大)", price: 60},
+        {name: "芭樂牛奶 (小)", price: 60},
+        {name: "芭樂牛奶 (大)", price: 70},
+        {name: "芭樂蘋果 (小)", price: 70},
+        {name: "芭樂蘋果 (大)", price: 80},
+        {name: "柳橙汁 (小)", price: 70},
+        {name: "柳橙汁 (大)", price: 90},
+        {name: "柳橙檸檬汁 (小)", price: 70},
+        {name: "柳橙檸檬汁 (大)", price: 90},
+
+        /* 蔬食與特調系列 */
+        {name: "綜合五蔬果", price: 90},
+        {name: "蘋果胡蘿蔔汁 (小)", price: 70},
+        {name: "蘋果胡蘿蔔汁 (大)", price: 80},
+        {name: "鳳梨胡蘿蔔汁 (小)", price: 70},
+        {name: "鳳梨胡蘿蔔汁 (大)", price: 80},
+        {name: "翡翠檸檬茶", price: 50},
+        {name: "百香果檸檬茶", price: 50},
+        {name: "檸檬多多", price: 60},
+        {name: "百香果檸檬多多", price: 60},
+        {name: "綠茶多多", price: 40},
+        {name: "西瓜冰茶 (季節)", price: 50},
+
+        /* 茶與鮮奶系列 */
+        {name: "紅茶鮮奶 (小)", price: 50},
+        {name: "紅茶鮮奶 (大)", price: 60},
+        {name: "翡翠鮮奶 (小)", price: 50},
+        {name: "翡翠鮮奶 (大)", price: 60},
+        {name: "抹茶歐蕾", price: 60},
+        {name: "阿薩姆紅茶 (小)", price: 25},
+        {name: "阿薩姆紅茶 (大)", price: 30},
+        {name: "翡翠綠茶 (小)", price: 25},
+        {name: "翡翠綠茶 (大)", price: 30}
+    ]
+},
+{ 
+    id: 127,
+    name: "阿嫂專賣", 
+    cover: "https://i.meee.com.tw/9YZFDOo.jpg",
+    type: "小吃", 
+    lat: 25.005718, lng: 121.455378, 
+    menu: [
+        /* 煎類 */
+        {name: "蚵仔煎", price: 60},
+        {name: "蝦仁煎", price: 60},
+        {name: "蛋煎", price: 60},
+
+        /* 鴨肉系列 */
+        {name: "鴨肉麵", price: 70},
+        {name: "鴨肉米粉", price: 70},
+        {name: "鴨肉冬粉", price: 70},
+        {name: "鹹菜鴨湯", price: 70},
+        {name: "當歸鴨湯", price: 70},
+
+        /* 主食與湯品 */
+        {name: "筒仔米糕", price: 40},
+        {name: "乾麵", price: 40},
+        {name: "金針排骨湯", price: 60},
+        {name: "苦瓜排骨湯", price: 60}
+    ]
+},
+{ 
+    id: 128,
+    name: "魏家快炒", 
+    cover: "https://i.meee.com.tw/eh251sW.jpg",
+    type: "正餐/熱炒", 
+    lat: 25.005698, lng: 121.455408, 
+    menu: [
+        /* 炒麵/湯麵/米粉系列 */
+        {name: "什錦炒麵", price: 80},
+        {name: "蝦仁炒麵", price: 80},
+        {name: "羊肉炒麵", price: 80},
+        {name: "牛肉炒麵", price: 80},
+        {name: "肉絲炒麵", price: 80},
+        {name: "海鮮烏龍麵", price: 80},
+        {name: "肉絲米粉", price: 80},
+        {name: "什錦湯麵", price: 80},
+
+        /* 炒飯/燴飯/粥系列 */
+        {name: "綜合蛋炒飯", price: 80},
+        {name: "火腿蛋炒飯", price: 80},
+        {name: "蝦仁蛋炒飯", price: 80},
+        {name: "羊肉蛋炒飯", price: 80},
+        {name: "牛肉蛋炒飯", price: 80},
+        {name: "肉絲蛋炒飯", price: 80},
+        {name: "什錦燴飯", price: 80},
+        {name: "花枝燴飯", price: 80},
+        {name: "蝦仁燴飯", price: 80},
+        {name: "羊肉燴飯", price: 80},
+        {name: "牛肉燴飯", price: 80},
+        {name: "海鮮粥", price: 80},
+
+        /* 快炒類 (150元) */
+        {name: "薑絲大腸", price: 150},
+        {name: "鹹酥蝦", price: 150},
+        {name: "熗魚肚", price: 150},
+        {name: "豆鼓蚵", price: 150},
+        {name: "香煎魚肚", price: 150},
+        {name: "蚵仔酥", price: 150},
+
+        /* 快炒類 (120元/50元) */
+        {name: "炒劍筍", price: 120},
+        {name: "滑蛋蝦仁", price: 120},
+        {name: "炒螺肉", price: 120},
+        {name: "炒蛤仔", price: 120},
+        {name: "炒豬肝", price: 120},
+        {name: "炒三鮮", price: 120},
+        {name: "炒魷魚", price: 120},
+        {name: "炒花枝", price: 120},
+        {name: "炒羊肉", price: 120},
+        {name: "炒牛肉", price: 120},
+        {name: "炒青菜", price: 50},
+
+        /* 湯類 */
+        {name: "羊肉湯", price: 60},
+        {name: "什錦湯", price: 60},
+        {name: "豬肝湯", price: 50},
+        {name: "蛤仔湯", price: 50},
+        {name: "蚵仔湯", price: 50},
+        {name: "蛋花湯", price: 40},
+        {name: "貢丸湯", price: 30}
+    ]
+},
+{ 
+    id: 129,
+    name: "奶瓶爆米花", 
+    cover: "https://i.meee.com.tw/chDaE4T.jpg",
+    type: "點心/零食", 
+    lat: 25.005669, lng: 121.455448, 
+    menu: [
+        /* 原味系列 */
+        {name: "原味爆米花 (小份)", price: 60},
+        {name: "原味爆米花 (大份)", price: 100},
+        {name: "原味爆米花 (奶瓶裝)", price: 150},
+
+        /* 焦糖系列 */
+        {name: "焦糖爆米花 (小份)", price: 70},
+        {name: "焦糖爆米花 (大份)", price: 120},
+        {name: "焦糖爆米花 (奶瓶裝)", price: 170},
+
+        /* 其他口味 */
+        {name: "鹹味爆米花", price: 100},
+        {name: "鹹甜爆米花", price: 100}
+    ]
+},
+{ 
+    id: 130,
+    name: "有機農場鹹水雞", 
+    cover: "https://i.meee.com.tw/HzJ93pR.jpg",
+    type: "小吃/涼菜", 
+    lat: 25.005662, lng: 121.455507, 
+    menu: [
+        /* 組合餐系列 */
+        {name: "A餐 (半雞 + 7樣菜)", price: 250},
+        {name: "B餐 (1/4雞 + 10樣菜)", price: 250},
+        {name: "C餐 (半雞 + 1/4雞 + 4樣菜)", price: 250},
+        {name: "1號餐 (1/4雞 + 3樣菜)", price: 120},
+        {name: "2號餐 (1/4雞 + 7樣菜)", price: 200},
+        {name: "3號餐 (半雞 + 4樣菜)", price: 200},
+        {name: "4號餐 (全雞 + 4樣菜)", price: 300},
+
+        /* 單點系列 */
+        {name: "半雞", price: 130},
+        {name: "1/4雞", price: 70},
+        {name: "小菜 (1份)", price: 20}
+    ]
+},
+{ 
+    id: 131,
+    name: "深坑臭豆腐", 
+    cover: "https://i.meee.com.tw/jOqLXo7.jpg",
+    type: "小吃", 
+    lat: 25.005698, lng: 121.455510, 
+    menu: [
+        {name: "深坑臭豆腐", price: 60}
+    ]
+},
+{ 
+    id: 132,
+    name: "魷魚船", 
+    cover: "https://i.meee.com.tw/RAaboQW.jpg",
+    type: "小吃/炸物", 
+    lat: 25.005710, lng: 121.455480, 
+    menu: [
+        /* 主餐分量 */
+        {name: "炸魷魚 (半隻)", price: 80},
+        {name: "炸魷魚 (整隻)", price: 150},
+        
+        /* 口味選擇 (0元) */
+        {name: "口味：原味椒鹽 / 檸檬椒鹽", price: 0},
+        {name: "口味：泰式酸辣醬 / 海苔美乃滋", price: 0},
+        {name: "口味：蒜味 / 蜂蜜芥末醬", price: 0},
+        {name: "口味：海苔 / 新疆孜然", price: 0},
+        {name: "口味：沙拉 / 芥末", price: 0}
+    ]
+},
+{ 
+    id: 133,
+    name: "沙力嘎嘎山豬肉香腸", 
+    cover: "https://i.meee.com.tw/ywwqEXy.jpg",
+    type: "小吃/燒烤", 
+    lat: 25.005730, lng: 121.455445, 
+    menu: [
+        /* 大腸包小腸系列 */
+        {name: "大腸包小腸 (1組)", price: 75},
+        {name: "大腸包小腸 (3組特價)", price: 220},
+
+        /* 香腸系列 */
+        {name: "山豬肉香腸 (1支)", price: 45},
+        {name: "山豬肉香腸 (3支特價)", price: 130},
+
+        /* 羊腸/米腸系列 */
+        {name: "羊腸 (1支)", price: 35},
+        {name: "羊腸 (3支特價)", price: 100},
+        {name: "糯米腸", price: 35}
+    ]
+},
+{ 
+    id: 134,
+    name: "明太子 帝王蟹肉棒", 
+    cover: "https://i.meee.com.tw/w6DxKKo.jpg",
+    type: "點心/海鮮", 
+    lat: 25.005712, lng: 121.455574, 
+    menu: [
+        /* 份量 */
+        {name: "帝王蟹肉棒 (兩隻)", price: 150},
+        
+        /* 口味選擇 */
+        {name: "口味：明太子沙拉", price: 0},
+        {name: "口味：原味椒鹽", price: 0},
+        {name: "口味：玫瑰礦鹽", price: 0},
+        {name: "口味：辣味", price: 0}
+    ]
+},
+{ 
+    id: 135,
+    name: "津香 煎餅果子", 
+    cover: "https://i.meee.com.tw/lK8CSI7.jpg",
+    type: "小吃/點心", 
+    lat: 25.005710, lng: 121.455545, 
+    menu: [
+        /* 主餐系列 */
+        {name: "醬牛肉煎餅果子", price: 130},
+        {name: "泡麵煎餅果子", price: 100},
+        {name: "飛魚卵香腸煎餅果子", price: 100},
+        {name: "雞肉煎餅果子", price: 95},
+        {name: "素排煎餅果子", price: 90},
+        {name: "原味煎餅果子", price: 70},
+
+        /* 加料區 */
+        {name: "加料：飛魚卵香腸", price: 45},
+        {name: "加料：蛋", price: 15},
+        {name: "加料：起司", price: 10}
+    ]
+},
+{ 
+    id: 136,
+    name: "鮪魚腹/美味薯條", 
+    cover: "https://i.meee.com.tw/LkZrsEk.jpg",
+    type: "小吃/炸物", 
+    lat: 25.005721, lng: 121.455538, 
+    menu: [
+        /* 鮪魚腹系列 */
+        {name: "鮪魚腹 (小份)", price: 100},
+        {name: "鮪魚腹 (中份)", price: 200},
+        {name: "鮪魚腹 (大份)", price: 300},
+        {name: "鮪魚腹口味：原味椒鹽 / 玫瑰礦鹽 / 辣味", price: 0},
+
+        /* 薯條系列 */
+        {name: "美味薯條", price: 50},
+        {name: "薯條口味：原味椒鹽 / 玫瑰礦鹽", price: 0}
+    ]
+},
+{ 
+    id: 137,
+    name: "台南古早味白糖粿", 
+    cover: "https://i.meee.com.tw/kY4ZkTN.jpg",
+    type: "點心", 
+    lat: 25.005715, lng: 121.455579, 
+    menu: [
+        /* 份量 */
+        {name: "白糖粿 (6個，可任選3種口味)", price: 100},
+        
+        /* 口味清單 */
+        {name: "口味：原味糖霜 / 抹茶 / 黑糖 / 肉桂 / 草莓", price: 0},
+        {name: "口味：芋頭香 / 巧克力 / 花生 / 麵茶 / 黑芝麻", price: 0}
+    ]
+},
+
+    ];
+
+const stored = localStorage.getItem("stalls");
+// 如果裡面沒資料，直接回傳預設值
+    if (!stored || stored === "[object Object]") {
+        return defaultData;
+    }
+
+    try {
+        // 嘗試解析，如果失敗就回傳預設值
+        return JSON.parse(stored);
+    } catch (e) {
+        console.log("資料格式錯誤，已恢復預設值");
+        return defaultData;
+    }
+}
+
+function updateWaitTime() {
+    const waitTime = document.getElementById("waitTimeSelect").value;
+
+    let waitData = JSON.parse(localStorage.getItem("waitTimes")) || {};
+
+    waitData[currentStore] = waitTime;
+
+    localStorage.setItem("waitTimes", JSON.stringify(waitData));
+
+    alert("等待時間已更新！");
+}
+
+// 初始化選單
+function initStoreSelector() {
+    const stalls = getStalls();
+    const select = document.getElementById("storeSelect");
+    if(select) {
+        select.innerHTML = stalls.map(s => `<option value="${s.name}">${s.name}</option>`).join("");
+    }
+
+    const overlay = document.getElementById("overlay");
+    if (overlay) {
+        overlay.style.position = "absolute";
+        overlay.style.inset = "0";
+        overlay.style.background = "rgba(0,0,0,0.4)";
+    }
+}
+
+// 登入
+function loginAsStore() {
+    const stalls = getStalls(); // 🔥 一定要加
+
+    currentStore = document.getElementById("storeSelect").value;
+
+    window.store = stalls.find(s => s.name === currentStore);
+
+    document.getElementById("loginSection").style.display = "none";
+    document.getElementById("adminPanel").style.display = "block";
+
+    document.getElementById("currentStoreName").innerText = currentStore;
+
+    // ⭐ 背景
+    if (window.store?.cover) {
+        document.body.style.backgroundImage = `url(${window.store.cover})`;
+        document.body.style.backgroundSize = "cover";
+        document.body.style.backgroundPosition = "center";
+        document.body.style.backgroundRepeat = "no-repeat";
+        document.body.style.backgroundAttachment = "fixed";
+    }
+
+    // ⭐ wait time
+    const waitData = JSON.parse(localStorage.getItem("waitTimes")) || {};
+    if (waitData[currentStore]) {
+        document.getElementById("waitTimeSelect").value = waitData[currentStore];
+    }
+
+    switchTab("orders");
+}
+
+// 分頁切換
+function switchTab(tab) {
+    ['orders', 'menu', 'stats'].forEach(t => {
+        const el = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`btn-${t}`);
+        if(el) el.style.display = (t === tab ? 'block' : 'none');
+        if(btn) btn.classList.toggle('active', t === tab);
+    });
+    if(tab === 'menu') renderMenuEdit(); // 注意這裡要對應下面的函數名
+}
+
+// 渲染菜單編輯區
+function renderMenuEdit() {
+    let stalls = getStalls();
+    const myStall = stalls.find(s => s.name === currentStore);
+    
+    // 載入現有備註到輸入框 [cite: 616, 781]
+    document.getElementById("editSourceNote").value = myStall.sourceNote || "";
+    
+    const list = document.getElementById("menuEditList");
+    if(!list || !myStall) return;
+
+    list.innerHTML = myStall.menu.map((item, index) => `
+        <div class="menu-item">
+            <span>${item.name} <b>$${item.price}</b></span>
+            <button onclick="deleteFood(${index})">刪除</button>
+        </div>
+    `).join("");
+}
+
+// 新增品項
+function addNewItem() {
+    const name = document.getElementById("newFoodName").value;
+    const price = parseInt(document.getElementById("newFoodPrice").value);
+    if(!name || isNaN(price)) return alert("請正確輸入名稱與價格");
+
+    let stalls = getStalls();
+    const idx = stalls.findIndex(s => s.name === currentStore);
+    stalls[idx].menu.push({name, price});
+    localStorage.setItem("stalls", JSON.stringify(stalls));
+    
+    document.getElementById("newFoodName").value = "";
+    document.getElementById("newFoodPrice").value = "";
+    renderMenuEdit();
+}
+
+// 刪除品項
+function deleteFood(index) {
+    let stalls = getStalls();
+    const idx = stalls.findIndex(s => s.name === currentStore);
+    stalls[idx].menu.splice(index, 1);
+    localStorage.setItem("stalls", JSON.stringify(stalls));
+    renderMenuEdit();
+}
+
+function logout(){
+    window.store = null;
+    currentStore = "";
+
+    document.getElementById("adminPanel").style.display = "none";
+    document.getElementById("loginSection").style.display = "block";
+
+    // 清掉背景
+    document.body.style.backgroundImage = "";
+}
+
+// 儲存店家備註 [cite: 782, 783]
+// 修正後的儲存店家備註
+function updateSourceNote() {
+    const note = document.getElementById("editSourceNote").value;
+    let stalls = getStalls(); // 取得目前的資料庫
+    const idx = stalls.findIndex(s => s.name === currentStore);
+    
+    if (idx !== -1) {
+        // 使用物件展開運算子 (...)
+        // 這樣會保留原本所有的資料（如 image, lat, lng, menu），只修改 sourceNote
+        stalls[idx] = {
+            ...stalls[idx], 
+            sourceNote: note
+        };
+        
+        localStorage.setItem("stalls", JSON.stringify(stalls));
+        alert("備註已更新！圖片與其他資訊已安全保留。");
+    } else {
+        alert("找不到店家資料，請重新登入。");
+    }
+}
+window.onload = initStoreSelector;
+</script>
+</body>
+</html>
